@@ -1,6 +1,25 @@
 @SirGRAMS.API_HostAddress = http://localhost:5013
+@TyphoonHistoryDate = 2026-12-01
+# Replace with a typhoonId from the history response.
+@TyphoonId = 00000000-0000-0000-0000-000000000000
+@TyphoonTimestamp = 2026-12-01T06:00:00Z
 
 GET {{SirGRAMS.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+GET {{SirGRAMS.API_HostAddress}}/api/typhoons
+Accept: application/json
+
+###
+
+GET {{SirGRAMS.API_HostAddress}}/api/typhoons/history?date={{TyphoonHistoryDate}}&includeSample=true
+Accept: application/json
+
+###
+
+GET {{SirGRAMS.API_HostAddress}}/api/typhoons/{{TyphoonId}}/position?at={{TyphoonTimestamp}}&includeSample=true
 Accept: application/json
 
 ###

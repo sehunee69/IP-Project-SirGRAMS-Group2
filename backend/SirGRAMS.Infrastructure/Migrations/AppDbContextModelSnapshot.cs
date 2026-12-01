@@ -57,6 +57,109 @@ namespace SirGRAMS.Infrastructure.Migrations
                     b.ToTable("Earthquakes");
                 });
 
+            modelBuilder.Entity("SirGRAMS.Domain.Entities.Typhoon", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<double>("GustinessKph")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPollTimestamp")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("boolean");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("MaximumSustainedWindKph")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("MovementDirection")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<double>("MovementSpeedKph")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("typhoons", (string)null);
+                });
+
+            modelBuilder.Entity("SirGRAMS.Domain.Entities.TyphoonPosition", b =>
+                {
+                    b.Property<Guid>("TyphoonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("GustinessKph")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("IsPollTimestamp")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSample")
+                        .HasColumnType("boolean");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("MaximumSustainedWindKph")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("MovementDirection")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<double>("MovementSpeedKph")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("TyphoonId", "ObservedAt");
+
+                    b.HasIndex("ObservedAt", "TyphoonId");
+
+                    b.ToTable("typhoon_positions", (string)null);
+                });
+
             modelBuilder.Entity("SirGRAMS.Domain.Entities.Volcano", b =>
                 {
                     b.Property<Guid>("Id")
@@ -128,6 +231,15 @@ namespace SirGRAMS.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("VolcanoBulletins");
+                });
+
+            modelBuilder.Entity("SirGRAMS.Domain.Entities.TyphoonPosition", b =>
+                {
+                    b.HasOne("SirGRAMS.Domain.Entities.Typhoon", null)
+                        .WithMany()
+                        .HasForeignKey("TyphoonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
