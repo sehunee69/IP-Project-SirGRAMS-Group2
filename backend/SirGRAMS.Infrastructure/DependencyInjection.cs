@@ -35,6 +35,8 @@ public static class DependencyInjection
             IVolcanoRepository,
             VolcanoRepository>();
 
+        services.AddScoped<ITyphoonRepository, TyphoonRepository>();
+
         return services;
     }
 }
