@@ -1,14 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   TextInput,
   Pressable,
-  ScrollView,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import { SirgramsHeader } from '@/components/sirgrams/SirgramsHeader';
@@ -30,11 +30,14 @@ const HAZARD_TO_LAYER: Record<HazardType, HazardLayer> = {
   Earthquakes: 'earthquake',
 };
 
-const LAYER_TO_HAZARD: Record<HazardLayer, HazardType> = {
-  typhoon: 'Typhoons',
-  rainfall: 'Rainfall',
-  flood: 'Floods',
-  earthquake: 'Earthquakes',
+const LAYER_META: Record<
+  HazardType,
+  { icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; color: string }
+> = {
+  Typhoons: { icon: 'weather-hurricane', color: '#DC2626' },
+  Rainfall: { icon: 'weather-pouring', color: '#0284C7' },
+  Floods: { icon: 'home-flood', color: '#D97706' },
+  Earthquakes: { icon: 'pulse', color: '#7C3AED' },
 };
 
 const THREAT_DATA: Record<
@@ -127,6 +130,25 @@ export default function MapScreen() {
   };
 
   const activeThreat = THREAT_DATA[selectedHazard];
+  const activeLayerMeta = LAYER_META[selectedHazard];
+
+  // Layer switcher menu (Windy-style)
+  const [layerMenuOpen, setLayerMenuOpen] = useState(false);
+  const [threatCardHeight, setThreatCardHeight] = useState(0);
+  const menuAnim = useRef(new Animated.Value(0)).current;
+
+  const toggleLayerMenu = (open?: boolean) => {
+    const next = open ?? !layerMenuOpen;
+    setLayerMenuOpen(next);
+    Animated.timing(menuAnim, {
+      toValue: next ? 1 : 0,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  // Keep the dot just above the threat card when it is visible.
+  const layerSwitcherBottom = showThreatCard && threatCardHeight > 0 ? 16 + threatCardHeight + 12 : 16;
 
   return (
     <SafeAreaView style={styles.safeContainer} edges={['top']}>
@@ -135,35 +157,6 @@ export default function MapScreen() {
 
       {/* Main Header */}
       <SirgramsHeader onNotificationPress={() => router.push('/notifications')} />
-
-      {/* Hazard Category Filter Pills */}
-      <View style={styles.filterSection}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterContent}>
-          {HAZARD_PILLS.map((hazard) => {
-            const isSelected = selectedHazard === hazard;
-            return (
-              <Pressable
-                key={hazard}
-                onPress={() => handleSelectHazard(hazard)}
-                style={[
-                  styles.filterPill,
-                  isSelected ? styles.filterPillSelected : styles.filterPillUnselected,
-                ]}>
-                <Text
-                  style={[
-                    styles.filterText,
-                    isSelected ? styles.filterTextSelected : styles.filterTextUnselected,
-                  ]}>
-                  {hazard}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
 
       {/* Search Input Bar */}
       <View style={styles.searchSection}>
@@ -194,13 +187,18 @@ export default function MapScreen() {
       <View style={styles.mapContainer}>
         <PhilippineMapSvg
           activeLayer={HAZARD_TO_LAYER[selectedHazard]}
-          onLayerChange={(layer) => handleSelectHazard(LAYER_TO_HAZARD[layer])}
           searchQuery={searchQuery}
         />
+
+        {/* Backdrop: tap anywhere on the map to close the layer menu */}
+        {layerMenuOpen && (
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => toggleLayerMenu(false)} />
+        )}
 
         {/* Floating Bottom Threat Card */}
         {showThreatCard && (
           <Pressable
+            onLayout={(e) => setThreatCardHeight(e.nativeEvent.layout.height)}
             style={({ pressed }) => [styles.floatingThreatCard, pressed && styles.cardPressed]}
             onPress={() => router.push('/alerts')}>
             {/* Header Row */}
@@ -241,6 +239,77 @@ export default function MapScreen() {
             </View>
           </Pressable>
         )}
+
+        {/* Windy-style layer switcher: small dot that expands into a layer list */}
+        <View
+          pointerEvents="box-none"
+          style={[styles.layerSwitcher, { bottom: layerSwitcherBottom }]}>
+          <Animated.View
+            pointerEvents={layerMenuOpen ? 'auto' : 'none'}
+            style={[
+              styles.layerMenu,
+              {
+                opacity: menuAnim,
+                transform: [
+                  {
+                    translateY: menuAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [12, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}>
+            {HAZARD_PILLS.map((hazard) => {
+              const isSelected = selectedHazard === hazard;
+              const meta = LAYER_META[hazard];
+              return (
+                <Pressable
+                  key={hazard}
+                  onPress={() => {
+                    handleSelectHazard(hazard);
+                    toggleLayerMenu(false);
+                  }}
+                  style={({ pressed }) => [styles.layerRow, pressed && styles.layerRowPressed]}>
+                  <View style={[styles.layerLabel, isSelected && styles.layerLabelSelected]}>
+                    <Text
+                      style={[styles.layerLabelText, isSelected && styles.layerLabelTextSelected]}>
+                      {hazard}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.layerIcon,
+                      isSelected && { backgroundColor: meta.color, borderColor: meta.color },
+                    ]}>
+                    <MaterialCommunityIcons
+                      name={meta.icon}
+                      size={18}
+                      color={isSelected ? '#FFFFFF' : '#E2E8F0'}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </Animated.View>
+
+          <Pressable
+            hitSlop={10}
+            onPress={() => toggleLayerMenu()}
+            accessibilityRole="button"
+            accessibilityLabel={`Map layers, current layer ${selectedHazard}`}
+            style={({ pressed }) => [
+              styles.layerDot,
+              { backgroundColor: layerMenuOpen ? '#0F172A' : activeLayerMeta.color },
+              pressed && styles.layerRowPressed,
+            ]}>
+            {layerMenuOpen ? (
+              <Ionicons name="close" size={16} color="#FFFFFF" />
+            ) : (
+              <MaterialCommunityIcons name={activeLayerMeta.icon} size={15} color="#FFFFFF" />
+            )}
+          </Pressable>
+        </View>
       </View>
 
       {/* Bottom Navigation */}
@@ -254,41 +323,64 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  filterSection: {
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+  layerSwitcher: {
+    position: 'absolute',
+    right: 14,
+    alignItems: 'flex-end',
   },
-  filterContent: {
-    paddingHorizontal: 16,
+  layerMenu: {
+    gap: 8,
+    marginBottom: 10,
+    alignItems: 'flex-end',
+  },
+  layerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
-  filterPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: 20,
+  layerRowPressed: {
+    opacity: 0.75,
+  },
+  layerLabel: {
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  layerLabelSelected: {
+    backgroundColor: '#FFFFFF',
+  },
+  layerLabelText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#F1F5F9',
+  },
+  layerLabelTextSelected: {
+    color: '#0F172A',
+  },
+  layerIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
     borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterPillSelected: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
-  },
-  filterPillUnselected: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E2E8F0',
-  },
-  filterText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  filterTextSelected: {
-    color: '#FFFFFF',
-  },
-  filterTextUnselected: {
-    color: '#334155',
+  layerDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 5,
   },
   searchSection: {
     paddingHorizontal: 16,
