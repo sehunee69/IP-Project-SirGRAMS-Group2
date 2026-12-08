@@ -57,6 +57,7 @@ public sealed class NotificationsController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("sync-high-risk")]
+    [Authorize(Roles = "registered,admin")]
     public async Task<ActionResult<SyncHighRiskNotificationsResultDto>> SyncHighRiskAlerts(
         CancellationToken cancellationToken = default)
     {
@@ -65,6 +66,7 @@ public sealed class NotificationsController(ISender mediator) : ControllerBase
     }
 
     [HttpPatch("{id:guid}/read")]
+    [Authorize(Roles = "registered,admin")]
     public async Task<IActionResult> MarkRead(
         Guid id,
         CancellationToken cancellationToken = default)
@@ -74,6 +76,7 @@ public sealed class NotificationsController(ISender mediator) : ControllerBase
     }
 
     [HttpPatch("read-all")]
+    [Authorize(Roles = "registered,admin")]
     public async Task<IActionResult> MarkAllRead(
         CancellationToken cancellationToken = default)
     {
@@ -82,6 +85,7 @@ public sealed class NotificationsController(ISender mediator) : ControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Roles = "registered,admin")]
     public async Task<IActionResult> Delete(
         Guid id,
         CancellationToken cancellationToken = default)

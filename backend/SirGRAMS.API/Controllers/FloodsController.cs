@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SirGRAMS.Application.Features.Floods.Commands.SyncFloodRisks;
 using SirGRAMS.Application.Features.Floods.DTOs;
@@ -20,6 +21,7 @@ public sealed class FloodsController(ISender mediator) : ControllerBase
     }
 
     [HttpPost("sync")]
+    [Authorize(Roles = "registered,admin")]
     public async Task<ActionResult<FloodSyncResultDto>> SyncFromPagasa(
         CancellationToken cancellationToken = default)
     {
