@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using SirGRAMS.API.Auth;
+using SirGRAMS.Application.Common.Interfaces;
 using SirGRAMS.Application.Features.Earthquakes.Queries.GetRecentEarthquakes;
 using SirGRAMS.Domain.Entities;
 using SirGRAMS.Infrastructure;
@@ -30,7 +31,9 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton<IJwtTokenService>(sp => sp.GetRequiredService<JwtTokenService>());
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.AddScoped<IUserPasswordHasher, UserPasswordHasherService>();
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"] is { Length: >= 32 } configuredKey
     ? configuredKey
