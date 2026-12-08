@@ -13,17 +13,15 @@ import Svg, {
   RadialGradient,
   Stop,
 } from 'react-native-svg';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 
 export type HazardLayer = 'typhoon' | 'rainfall' | 'flood' | 'earthquake';
 
 interface PhilippineMapProps {
   activeLayer?: HazardLayer;
-  onLayerChange?: (layer: HazardLayer) => void;
   searchQuery?: string;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
-  onLayerToggle?: () => void;
   onLocationPress?: () => void;
   onLegendPress?: () => void;
 }
@@ -86,28 +84,17 @@ const WIND_STREAKS: { x1: number; y1: number; x2: number; y2: number }[] = [
 
 export function PhilippineMapSvg({
   activeLayer: controlledLayer,
-  onLayerChange,
   searchQuery = '',
   onZoomIn,
   onZoomOut,
-  onLayerToggle,
   onLocationPress,
   onLegendPress,
 }: PhilippineMapProps) {
-  const [internalLayer, setInternalLayer] = useState<HazardLayer>('typhoon');
   const [zoom, setZoom] = useState<number>(1);
   const [showLegend, setShowLegend] = useState<boolean>(false);
 
-  const activeLayer = controlledLayer ?? internalLayer;
+  const activeLayer = controlledLayer ?? 'typhoon';
   const normalizedQuery = searchQuery.trim().toUpperCase();
-
-  const handleCycleLayer = () => {
-    const order: HazardLayer[] = ['typhoon', 'rainfall', 'flood', 'earthquake'];
-    const next = order[(order.indexOf(activeLayer) + 1) % order.length];
-    setInternalLayer(next);
-    onLayerChange?.(next);
-    onLayerToggle?.();
-  };
 
   const handleZoomIn = () => {
     setZoom((prev) => Math.min(prev + 0.25, 2.25));
@@ -781,10 +768,6 @@ export function PhilippineMapSvg({
 
       {/* Floating Map Controls on Right side */}
       <View style={styles.floatingControls}>
-        <Pressable style={styles.controlButton} onPress={handleCycleLayer}>
-          <MaterialCommunityIcons name="layers-outline" size={20} color="#334155" />
-        </Pressable>
-
         <Pressable style={styles.controlButton} onPress={handleResetZoom}>
           <Ionicons name="locate-outline" size={20} color="#334155" />
         </Pressable>
