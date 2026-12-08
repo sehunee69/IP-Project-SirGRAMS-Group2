@@ -1,55 +1,238 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   StyleSheet,
   Text,
   View,
   ScrollView,
   Pressable,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 
 import { SirgramsHeader } from '@/components/sirgrams/SirgramsHeader';
 import { SirgramsBottomNav } from '@/components/sirgrams/SirgramsBottomNav';
 import { LiveAdvisoryBar } from '@/components/sirgrams/LiveAdvisoryBar';
 import { RadarSatelliteView } from '@/components/sirgrams/RadarSatelliteView';
+import { useAppTheme } from '@/context/ThemeContext';
+import {
+  EarthquakeDto,
+  FloodRiskDto,
+  TyphoonDto,
+  TyphoonPositionDto,
+  VolcanoDto,
+  fetchActiveTyphoons,
+  fetchFloodRisks,
+  fetchRecentEarthquakes,
+  fetchTyphoonHistory,
+  fetchVolcanoStatuses,
+  formatApiError,
+  syncFloodRisksFromPagasa,
+} from '@/services/sirgramsApi';
 
-type AlertSubTab = 'Typhoon' | 'Flood' | 'Quake';
+type AlertSubTab = 'Typhoon' | 'Flood' | 'Volcano' | 'Quake';
+
+function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function formatShortTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleTimeString('en-PH', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function getWindCategory(kph: number): string {
+  if (kph >= 185) return 'STY';
+  if (kph >= 118) return 'TY';
+  if (kph >= 89) return 'STS';
+  if (kph >= 62) return 'TS';
+  return 'TD';
+}
 
 export default function TyphoonAlertScreen() {
+  const router = useRouter();
+  const { colors, isDark } = useAppTheme();
   const [activeSubTab, setActiveSubTab] = useState<AlertSubTab>('Typhoon');
+  const [typhoons, setTyphoons] = useState<TyphoonDto[]>([]);
+  const [typhoonHistory, setTyphoonHistory] = useState<TyphoonPositionDto[]>([]);
+  const [floodRisks, setFloodRisks] = useState<FloodRiskDto[]>([]);
+  const [volcanoes, setVolcanoes] = useState<VolcanoDto[]>([]);
+  const [earthquakes, setEarthquakes] = useState<EarthquakeDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [syncingFloods, setSyncingFloods] = useState(false);
+  const [typhoonError, setTyphoonError] = useState<string | null>(null);
+  const [floodError, setFloodError] = useState<string | null>(null);
+  const [volcanoError, setVolcanoError] = useState<string | null>(null);
+  const [earthquakeError, setEarthquakeError] = useState<string | null>(null);
 
-  const forecastData = [
-    { period: 'NOW', coords: '15.2°N\n122.5°E', winds: '175km/h', category: 'TY', isNow: true },
-    { period: '+24h', coords: '17.4°N\n120.8°E', winds: '165km/h', category: 'TY', isNow: false },
-    { period: '+48h', coords: '19.5°N\n118.9°E', winds: '145km/h', category: 'TY', isNow: false },
-    { period: '+72h', coords: '21.0°N\n116.5°E', winds: '120km/h', category: 'STS', isNow: false },
-    { period: '+96h', coords: '22.5°N\n113.8°E', winds: '90km/h', category: 'TS', isNow: false },
-  ];
+  const loadAll = useCallback(async (signal?: AbortSignal) => {
+    setTyphoonError(null);
+    setFloodError(null);
+    setVolcanoError(null);
+    setEarthquakeError(null);
+
+    const [typRes, floodRes, volRes, eqRes] = await Promise.allSettled([
+      fetchActiveTyphoons(10, signal),
+      fetchFloodRisks(undefined, signal),
+      fetchVolcanoStatuses(signal),
+      fetchRecentEarthquakes(20, signal),
+    ]);
+
+    if (signal?.aborted) return;
+
+    if (floodRes.status === 'fulfilled') {
+      setFloodRisks(floodRes.value);
+    } else {
+      setFloodRisks([]);
+      setFloodError(formatApiError(floodRes.reason));
+    }
+
+    if (typRes.status === 'fulfilled') {
+      setTyphoons(typRes.value);
+      const primary = typRes.value[0];
+      if (primary) {
+        const observedDate = primary.observedAt.slice(0, 10);
+        try {
+          const history = await fetchTyphoonHistory(
+            observedDate,
+            { typhoonId: primary.id, includeSample: primary.isSample, limit: 10 },
+            signal
+          );
+          if (!signal?.aborted) {
+            setTyphoonHistory(history);
+          }
+        } catch (err) {
+          if (!signal?.aborted) {
+            setTyphoonHistory([]);
+            setTyphoonError(formatApiError(err));
+          }
+        }
+      } else {
+        setTyphoonHistory([]);
+      }
+    } else {
+      setTyphoons([]);
+      setTyphoonHistory([]);
+      setTyphoonError(formatApiError(typRes.reason));
+    }
+
+    if (volRes.status === 'fulfilled') {
+      setVolcanoes(volRes.value);
+    } else {
+      setVolcanoes([]);
+      setVolcanoError(formatApiError(volRes.reason));
+    }
+
+    if (eqRes.status === 'fulfilled') {
+      setEarthquakes(eqRes.value);
+    } else {
+      setEarthquakes([]);
+      setEarthquakeError(formatApiError(eqRes.reason));
+    }
+
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadAll(controller.signal);
+    return () => controller.abort();
+  }, [loadAll]);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
+  }, [loadAll]);
+
+  const handleSyncPagasaFloods = useCallback(async () => {
+    setSyncingFloods(true);
+    setFloodError(null);
+    try {
+      const result = await syncFloodRisksFromPagasa();
+      setFloodRisks(result.basins);
+    } catch (err) {
+      setFloodError(formatApiError(err));
+    } finally {
+      setSyncingFloods(false);
+    }
+  }, []);
+
+  const activeTyphoon = typhoons[0] ?? null;
+
+  const marqueeText = activeTyphoon
+    ? `ACTIVE TYPHOON ${activeTyphoon.name.toUpperCase()} — MAX WINDS ${Math.round(activeTyphoon.maximumSustainedWindKph)} KM/H • MOVING ${activeTyphoon.movementDirection.toUpperCase()} AT ${Math.round(activeTyphoon.movementSpeedKph)} KM/H`
+    : earthquakes[0]
+      ? `LATEST SEISMIC EVENT — M ${earthquakes[0].magnitude.toFixed(1)} • ${earthquakes[0].locationDescription.toUpperCase()}`
+      : 'SIRGRAMS LIVE MONITORING — CONNECTED TO BACKEND API';
+
+  const cardSurfaceStyle = {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+  };
+  const cellSurfaceStyle = {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+  };
 
   return (
-    <SafeAreaView style={styles.safeContainer} edges={['top']}>
+    <SafeAreaView style={[styles.safeContainer, { backgroundColor: colors.background }]} edges={['top']}>
       {/* Top Advisory Strip */}
-      <LiveAdvisoryBar marqueeText="TCWS SIGNAL #2 RAISED OVER BATANES & BABUYAN ISLANDS" />
+      <LiveAdvisoryBar marqueeText={marqueeText} />
 
       {/* Main Header */}
       <SirgramsHeader />
 
       {/* Hazard Sub-Tabs */}
-      <View style={styles.subTabsContainer}>
-        {(['Typhoon', 'Flood', 'Quake'] as AlertSubTab[]).map((tab) => {
+      <View
+        style={[
+          styles.subTabsContainer,
+          { backgroundColor: colors.headerBg, borderBottomColor: colors.border },
+        ]}>
+        {(['Typhoon', 'Flood', 'Volcano', 'Quake'] as AlertSubTab[]).map((tab) => {
           const isActive = activeSubTab === tab;
           return (
             <Pressable
               key={tab}
               onPress={() => setActiveSubTab(tab)}
-              style={[styles.subTabButton, isActive && styles.activeSubTabButton]}>
+              style={[
+                styles.subTabButton,
+                isActive && [
+                  styles.activeSubTabButton,
+                  { borderBottomColor: isDark ? '#4A9EFF' : '#0F172A' },
+                ],
+              ]}>
               <View style={styles.subTabLabelRow}>
-                {isActive && <View style={styles.activeDot} />}
+                {isActive && (
+                  <View
+                    style={[
+                      styles.activeDot,
+                      isDark && { backgroundColor: '#4A9EFF' },
+                    ]}
+                  />
+                )}
                 <Text
                   style={[
                     styles.subTabText,
-                    isActive ? styles.activeSubTabText : styles.inactiveSubTabText,
+                    isActive
+                      ? [styles.activeSubTabText, { color: colors.text }]
+                      : [styles.inactiveSubTabText, { color: colors.textMuted }],
                   ]}>
                   {tab}
                 </Text>
@@ -61,205 +244,378 @@ export default function TyphoonAlertScreen() {
 
       {/* Scrollable Content */}
       <ScrollView
-        style={styles.scrollContainer}
+        style={[styles.scrollContainer, { backgroundColor: colors.background }]}
         contentContainerStyle={styles.contentContainer}
-        showsVerticalScrollIndicator={false}>
-        {/* TCWS Signal Banner */}
-        <View style={styles.tcwsBanner}>
-          <View style={styles.tcwsTextCol}>
-            <Text style={styles.tcwsHeading}>TCWS Signal #2 Active</Text>
-            <Text style={styles.tcwsSubtext}>
-              TYPHOON &apos;AGHON&apos; (ELEANOR) BULLETIN #14
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+        }>
+        {loading ? (
+          <View style={[styles.cardContainer, cardSurfaceStyle]}>
+            <ActivityIndicator size="small" color={colors.text} />
+            <Text style={[styles.warningDetails, { color: colors.textMuted, textAlign: 'center', marginTop: 8 }]}>
+              Loading live hazard data from SirGRAMS.API...
             </Text>
           </View>
-          <View style={styles.tcwsCircleBadge}>
-            <Text style={styles.tcwsBadgeNumber}>2</Text>
-          </View>
-        </View>
-
-        {/* Live Radar / Satellite View */}
-        <RadarSatelliteView />
-
-        {/* Active Cyclone System Card */}
-        <View style={styles.cardContainer}>
-          <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardSectionLabel}>ACTIVE CYCLONE SYSTEM</Text>
-            <Text style={styles.cardTimestamp}>14:30 PHT</Text>
-          </View>
-
-          <View style={styles.systemTitleBlock}>
-            <Text style={styles.systemLabel}>SYSTEM</Text>
-            <Text style={styles.systemNameText}>TYPHOON &quot;AGHON&quot; (ELEANOR)</Text>
-          </View>
-
-          {/* 6-Grid System Specs */}
-          <View style={styles.specsGrid}>
-            <View style={styles.specCell}>
-              <Text style={styles.specKey}>COORDINATES</Text>
-              <Text style={styles.specVal}>15.2°N, 122.5°E</Text>
-            </View>
-            <View style={styles.specCell}>
-              <Text style={styles.specKey}>MOVEMENT</Text>
-              <Text style={styles.specVal}>NNE 15 km/h</Text>
-            </View>
-            <View style={styles.specCell}>
-              <Text style={styles.specKey}>MAX WINDS</Text>
-              <Text style={styles.specVal}>175 km/h</Text>
-            </View>
-            <View style={styles.specCell}>
-              <Text style={styles.specKey}>GUSTS</Text>
-              <Text style={styles.specVal}>Up to 215 km/h</Text>
-            </View>
-            <View style={styles.specCell}>
-              <Text style={styles.specKey}>PRESSURE</Text>
-              <Text style={styles.specVal}>935 hPa</Text>
-            </View>
-            <View style={styles.specCell}>
-              <Text style={styles.specKey}>CATEGORY</Text>
-              <Text style={styles.specVal}>Typhoon</Text>
-            </View>
-          </View>
-
-          {/* 5-Day Track Forecast */}
-          <View style={styles.forecastSection}>
-            <Text style={styles.forecastHeaderTitle}>5-DAY TRACK FORECAST</Text>
-            <View style={styles.forecastRow}>
-              {forecastData.map((item, index) => (
-                <View
-                  key={index}
-                  style={[
-                    styles.forecastCol,
-                    item.isNow && styles.forecastColActive,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.forecastPeriod,
-                      item.isNow && styles.forecastPeriodActive,
-                    ]}>
-                    {item.period}
-                  </Text>
-                  <Text style={styles.forecastCoords}>{item.coords}</Text>
-                  <Text
-                    style={[
-                      styles.forecastWinds,
-                      item.isNow && styles.forecastWindsActive,
-                    ]}>
-                    {item.winds}
-                  </Text>
-                  <Text style={styles.forecastCategory}>{item.category}</Text>
+        ) : activeSubTab === 'Typhoon' ? (
+          <>
+            {typhoonError && (
+              <View style={styles.tcwsBanner}>
+                <View style={styles.tcwsTextCol}>
+                  <Text style={styles.tcwsHeading}>Typhoon API Error</Text>
+                  <Text style={styles.tcwsSubtext}>{typhoonError}</Text>
                 </View>
-              ))}
-            </View>
-          </View>
-        </View>
-
-        {/* PAGASA Rainfall Advisory Section */}
-        <View style={styles.cardContainer}>
-          <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardSectionLabel}>PAGASA RAINFALL ADVISORY</Text>
-            <Text style={styles.cardTimestamp}>VALID UNTIL 20:00 PHT</Text>
-          </View>
-
-          {/* Red Warning */}
-          <View style={[styles.rainfallBlock, styles.redWarningBlock]}>
-            <View style={styles.warningStripRed} />
-            <View style={styles.rainfallBlockContent}>
-              <Text style={styles.warningLevelRed}>RED WARNING &gt;30 mm/hr</Text>
-              <Text style={styles.warningLocations}>Cagayan, Batanes</Text>
-              <Text style={styles.warningDetails}>
-                Extremely hazardous. Flashfloods and landslides are likely.
-              </Text>
-            </View>
-          </View>
-
-          {/* Orange Warning */}
-          <View style={[styles.rainfallBlock, styles.orangeWarningBlock]}>
-            <View style={styles.warningStripOrange} />
-            <View style={styles.rainfallBlockContent}>
-              <Text style={styles.warningLevelOrange}>ORANGE WARNING 15-30 mm/hr</Text>
-              <Text style={styles.warningLocations}>
-                NCR, Pangasinan, Ilocos Norte, Apayao
-              </Text>
-              <Text style={styles.warningDetails}>
-                Hazardous. Flooding likely in low-lying areas; move to higher ground.
-              </Text>
-            </View>
-          </View>
-
-          {/* Yellow Warning */}
-          <View style={[styles.rainfallBlock, styles.yellowWarningBlock]}>
-            <View style={styles.warningStripYellow} />
-            <View style={styles.rainfallBlockContent}>
-              <Text style={styles.warningLevelYellow}>YELLOW WARNING 7.5-15 mm/hr</Text>
-              <Text style={styles.warningLocations}>
-                Zambales, Bataan, Cavite, Batangas, Rizal, Laguna, Quezon
-              </Text>
-              <Text style={styles.warningDetails}>
-                Heavy rains. Flooding possible in flood-prone areas.
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Storm Surge Warning */}
-        <View style={styles.stormSurgeCard}>
-          <View style={styles.surgeHeaderRow}>
-            <Ionicons name="water-outline" size={18} color="#2563EB" />
-            <Text style={styles.surgeTitle}>STORM SURGE WARNING</Text>
-          </View>
-          <Text style={styles.surgeCoastline}>
-            1–2 m surge — Southern Batanes coastline
-          </Text>
-          <Text style={styles.surgeBody}>
-            Low-lying coastal areas may experience flooding. Fisherfolk advised not to sail.
-          </Text>
-        </View>
-
-        {/* Tropical Cyclone Bulletin #14 (Dark Navy Card) */}
-        <View style={styles.navyBulletinCard}>
-          <View style={styles.bulletinTopRow}>
-            <Text style={styles.bulletinTitle}>TROPICAL CYCLONE BULLETIN #14</Text>
-            <View style={styles.bulletinBadgeRow}>
-              <View style={styles.bulletinActivePill}>
-                <Text style={styles.bulletinActiveText}>ACTIVE</Text>
               </View>
-              <View style={styles.bulletinAgencyPill}>
-                <Text style={styles.bulletinAgencyText}>PAGASA DOST</Text>
+            )}
+
+            {activeTyphoon ? (
+              <>
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: '/map',
+                      params: {
+                        hazard: 'Typhoons',
+                        lat: String(activeTyphoon.latitude),
+                        lng: String(activeTyphoon.longitude),
+                        focus: activeTyphoon.name,
+                      },
+                    })
+                  }
+                  style={({ pressed }) => [styles.tcwsBanner, pressed && { opacity: 0.85 }]}>
+                  <View style={styles.tcwsTextCol}>
+                    <Text style={styles.tcwsHeading}>
+                      Typhoon {activeTyphoon.name}
+                    </Text>
+                    <Text style={styles.tcwsSubtext}>
+                      {activeTyphoon.isSample ? 'DEMO SAMPLE RECORD' : 'LIVE PAGASA RECORD'} •{' '}
+                      {formatTimestamp(activeTyphoon.observedAt)} • Tap to view on Map →
+                    </Text>
+                  </View>
+                  <View style={styles.tcwsCircleBadge}>
+                    <Text style={styles.tcwsBadgeNumber}>
+                      {getWindCategory(activeTyphoon.maximumSustainedWindKph)}
+                    </Text>
+                  </View>
+                </Pressable>
+
+                <RadarSatelliteView />
+
+                <View style={[styles.cardContainer, cardSurfaceStyle]}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={[styles.cardSectionLabel, { color: colors.textMuted }]}>ACTIVE CYCLONE SYSTEM</Text>
+                    <Text style={[styles.cardTimestamp, { color: colors.textMuted }]}>
+                      {formatShortTime(activeTyphoon.observedAt)} PHT
+                    </Text>
+                  </View>
+
+                  <View style={styles.systemTitleBlock}>
+                    <Text style={[styles.systemLabel, { color: colors.textMuted }]}>SYSTEM</Text>
+                    <Text style={[styles.systemNameText, { color: colors.text }]}>
+                      TYPHOON &quot;{activeTyphoon.name.toUpperCase()}&quot;
+                    </Text>
+                  </View>
+
+                  <View style={styles.specsGrid}>
+                    <View style={[styles.specCell, cellSurfaceStyle]}>
+                      <Text style={[styles.specKey, { color: colors.textMuted }]}>COORDINATES</Text>
+                      <Text style={[styles.specVal, { color: colors.text }]}>
+                        {activeTyphoon.latitude.toFixed(2)}°N, {activeTyphoon.longitude.toFixed(2)}°E
+                      </Text>
+                    </View>
+                    <View style={[styles.specCell, cellSurfaceStyle]}>
+                      <Text style={[styles.specKey, { color: colors.textMuted }]}>MOVEMENT</Text>
+                      <Text style={[styles.specVal, { color: colors.text }]}>
+                        {activeTyphoon.movementDirection} {Math.round(activeTyphoon.movementSpeedKph)} km/h
+                      </Text>
+                    </View>
+                    <View style={[styles.specCell, cellSurfaceStyle]}>
+                      <Text style={[styles.specKey, { color: colors.textMuted }]}>MAX WINDS</Text>
+                      <Text style={[styles.specVal, { color: colors.text }]}>
+                        {Math.round(activeTyphoon.maximumSustainedWindKph)} km/h
+                      </Text>
+                    </View>
+                    <View style={[styles.specCell, cellSurfaceStyle]}>
+                      <Text style={[styles.specKey, { color: colors.textMuted }]}>GUSTS</Text>
+                      <Text style={[styles.specVal, { color: colors.text }]}>
+                        Up to {Math.round(activeTyphoon.gustinessKph)} km/h
+                      </Text>
+                    </View>
+                    <View style={[styles.specCell, cellSurfaceStyle]}>
+                      <Text style={[styles.specKey, { color: colors.textMuted }]}>EXTERNAL ID</Text>
+                      <Text style={[styles.specVal, { color: colors.text }]}>{activeTyphoon.externalId}</Text>
+                    </View>
+                    <View style={[styles.specCell, cellSurfaceStyle]}>
+                      <Text style={[styles.specKey, { color: colors.textMuted }]}>CATEGORY</Text>
+                      <Text style={[styles.specVal, { color: colors.text }]}>
+                        {getWindCategory(activeTyphoon.maximumSustainedWindKph)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.forecastSection}>
+                    <Text style={[styles.forecastHeaderTitle, { color: colors.textMuted }]}>
+                      RECORDED TRACK HISTORY ({typhoonHistory.length})
+                    </Text>
+                    {typhoonHistory.length === 0 ? (
+                      <Text style={[styles.warningDetails, { color: colors.textSecondary }]}>
+                        No position history entries returned for {activeTyphoon.observedAt.slice(0, 10)}.
+                      </Text>
+                    ) : (
+                      <View style={styles.forecastRow}>
+                        {typhoonHistory.slice(0, 5).map((pos, index) => (
+                          <View
+                            key={`${pos.typhoonId}-${pos.observedAt}-${index}`}
+                            style={[
+                              styles.forecastCol,
+                              cellSurfaceStyle,
+                              index === 0 && styles.forecastColActive,
+                            ]}>
+                            <Text
+                              style={[
+                                styles.forecastPeriod,
+                                { color: colors.textMuted },
+                                index === 0 && styles.forecastPeriodActive,
+                              ]}>
+                              {formatShortTime(pos.observedAt)}
+                            </Text>
+                            <Text style={[styles.forecastCoords, { color: colors.textSecondary }]}>
+                              {`${pos.latitude.toFixed(1)}°N\n${pos.longitude.toFixed(1)}°E`}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.forecastWinds,
+                                { color: colors.text },
+                                index === 0 && styles.forecastWindsActive,
+                              ]}>
+                              {Math.round(pos.maximumSustainedWindKph)}km/h
+                            </Text>
+                            <Text style={[styles.forecastCategory, { color: colors.textMuted }]}>
+                              {getWindCategory(pos.maximumSustainedWindKph)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                </View>
+              </>
+            ) : !typhoonError ? (
+              <View style={[styles.cardContainer, cardSurfaceStyle]}>
+                <Text style={[styles.cardSectionLabel, { color: colors.text }]}>NO ACTIVE TYPHOONS</Text>
+                <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 6 }]}>
+                  GET /api/typhoons returned 0 active tropical cyclones in the database.
+                </Text>
               </View>
+            ) : null}
+          </>
+        ) : activeSubTab === 'Flood' ? (
+          <>
+            <View style={[styles.cardContainer, cardSurfaceStyle]}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={[styles.cardSectionLabel, { color: colors.text }]}>PAGASA 18 MAJOR RIVER BASINS</Text>
+                <Pressable
+                  disabled={syncingFloods}
+                  onPress={handleSyncPagasaFloods}
+                  style={{
+                    backgroundColor: isDark ? '#2563EB' : '#0F172A',
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 6,
+                    opacity: syncingFloods ? 0.6 : 1,
+                  }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
+                    {syncingFloods ? 'SYNCING...' : 'SYNC PAGASA'}
+                  </Text>
+                </Pressable>
+              </View>
+              <Text style={[styles.warningDetails, { color: colors.textSecondary }]}>
+                Live hydrological statuses scraped from bagong.pagasa.dost.gov.ph/flood#flood-information.
+              </Text>
             </View>
-          </View>
 
-          <View style={styles.bulletinDivider} />
-
-          <View style={styles.bulletinSection}>
-            <Text style={styles.bulletinSectionHeading}>HEAVY RAINFALL OUTLOOK:</Text>
-            <Text style={styles.bulletinSectionBody}>
-              Forecast accumulated rainfall 100-200 mm in northern Luzon, southern Cagayan,
-              Camarines Norte/Sur, Catanduanes.
-            </Text>
-          </View>
-
-          <View style={styles.bulletinSection}>
-            <Text style={styles.bulletinSectionHeading}>SEVERE WINDS:</Text>
-            <Text style={styles.bulletinSectionBody}>
-              Minor to moderate impacts from gale-force winds within 200 km of Signal No. 2 areas.
-            </Text>
-          </View>
-
-          <View style={styles.bulletinSection}>
-            <Text style={styles.bulletinSectionHeading}>COASTAL WATER CONDITIONS:</Text>
-            <Text style={styles.bulletinSectionBody}>
-              Gale Warning in effect for Aurora, Quezon, and Bicol Region coastal waters.
-            </Text>
-          </View>
-
-          <View style={styles.bulletinFooter}>
-            <Text style={styles.bulletinFooterText}>
-              Data sourced from PAGASA • PHIVOLCS • NDRRMC • DPWH-BWSR FFMC. Last updated: 13:00 PHT
-              - 01 Sep 2026
-            </Text>
-          </View>
-        </View>
+            {floodError ? (
+              <View style={styles.tcwsBanner}>
+                <View style={styles.tcwsTextCol}>
+                  <Text style={styles.tcwsHeading}>Flood API Error</Text>
+                  <Text style={styles.tcwsSubtext}>{floodError}</Text>
+                </View>
+              </View>
+            ) : floodRisks.length === 0 ? (
+              <View style={[styles.cardContainer, cardSurfaceStyle]}>
+                <Text style={[styles.cardSectionLabel, { color: colors.text }]}>NO FLOOD BASIN DATA</Text>
+                <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 6 }]}>
+                  GET /api/floods returned 0 river basins. Tap SYNC PAGASA above to fetch live data.
+                </Text>
+              </View>
+            ) : (
+              floodRisks.map((basin) => (
+                <Pressable
+                  key={basin.id}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/map',
+                      params: { hazard: 'Floods', focus: basin.basinCode },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.cardContainer,
+                    cardSurfaceStyle,
+                    pressed && { opacity: 0.82 },
+                  ]}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={[styles.cardSectionLabel, { color: colors.textMuted }]}>{basin.riskLevel} RISK</Text>
+                    <Text style={[styles.cardTimestamp, { color: colors.textMuted }]}>
+                      RAINFALL: {basin.rainfallAdvisoryLevel}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={[styles.warningLocations, { color: colors.text }]}>{basin.basinName}</Text>
+                    <Ionicons name="map-outline" size={16} color="#0284C7" />
+                  </View>
+                  <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 4 }]}>
+                    PAGASA Status: {basin.status} • Updated {formatTimestamp(basin.observedAt)}
+                  </Text>
+                </Pressable>
+              ))
+            )}
+          </>
+        ) : activeSubTab === 'Volcano' ? (
+          <>
+            {volcanoError ? (
+              <View style={styles.tcwsBanner}>
+                <View style={styles.tcwsTextCol}>
+                  <Text style={styles.tcwsHeading}>Volcano API Error</Text>
+                  <Text style={styles.tcwsSubtext}>{volcanoError}</Text>
+                </View>
+              </View>
+            ) : volcanoes.length === 0 ? (
+              <View style={[styles.cardContainer, cardSurfaceStyle]}>
+                <Text style={[styles.cardSectionLabel, { color: colors.text }]}>NO VOLCANO BULLETINS</Text>
+                <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 6 }]}>
+                  GET /api/volcanoes returned 0 monitored volcano records in the database.
+                </Text>
+              </View>
+            ) : (
+              volcanoes.map((v) => (
+                <Pressable
+                  key={v.id}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/map',
+                      params: {
+                        hazard: 'Volcanoes',
+                        lat: String(v.latitude),
+                        lng: String(v.longitude),
+                        focus: v.name,
+                      },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.cardContainer,
+                    cardSurfaceStyle,
+                    pressed && { opacity: 0.82 },
+                  ]}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={[styles.cardSectionLabel, { color: colors.textMuted }]}>{v.province.toUpperCase()}</Text>
+                    <Text style={[styles.cardTimestamp, { color: colors.textMuted }]}>
+                      {v.latestBulletin ? `ALERT LEVEL ${v.latestBulletin.alertLevel}` : 'NO BULLETIN'}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={[styles.systemNameText, { color: colors.text }]}>{v.name}</Text>
+                    <Ionicons name="map-outline" size={17} color="#0284C7" />
+                  </View>
+                  <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 6 }]}>
+                    {v.latestBulletin?.alertDescription || 'No latest bulletin description.'}
+                  </Text>
+                  {v.latestBulletin && (
+                    <View style={[styles.specsGrid, { marginTop: 10 }]}>
+                      <View style={[styles.specCell, cellSurfaceStyle]}>
+                        <Text style={[styles.specKey, { color: colors.textMuted }]}>BULLETIN DATE</Text>
+                        <Text style={[styles.specVal, { color: colors.text }]}>{v.latestBulletin.bulletinDate}</Text>
+                      </View>
+                      <View style={[styles.specCell, cellSurfaceStyle]}>
+                        <Text style={[styles.specKey, { color: colors.textMuted }]}>VOLCANIC QUAKES</Text>
+                        <Text style={[styles.specVal, { color: colors.text }]}>
+                          {v.latestBulletin.volcanicEarthquakeCount ?? 'N/A'}
+                        </Text>
+                      </View>
+                      <View style={[styles.specCell, cellSurfaceStyle]}>
+                        <Text style={[styles.specKey, { color: colors.textMuted }]}>SO₂ FLUX (T/DAY)</Text>
+                        <Text style={[styles.specVal, { color: colors.text }]}>
+                          {v.latestBulletin.sulfurDioxideTonnesPerDay ?? 'N/A'}
+                        </Text>
+                      </View>
+                      <View style={[styles.specCell, cellSurfaceStyle]}>
+                        <Text style={[styles.specKey, { color: colors.textMuted }]}>COORDINATES</Text>
+                        <Text style={[styles.specVal, { color: colors.text }]}>
+                          {v.latitude.toFixed(2)}°N, {v.longitude.toFixed(2)}°E
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                </Pressable>
+              ))
+            )}
+          </>
+        ) : (
+          <>
+            {earthquakeError ? (
+              <View style={styles.tcwsBanner}>
+                <View style={styles.tcwsTextCol}>
+                  <Text style={styles.tcwsHeading}>Earthquake API Error</Text>
+                  <Text style={styles.tcwsSubtext}>{earthquakeError}</Text>
+                </View>
+              </View>
+            ) : earthquakes.length === 0 ? (
+              <View style={[styles.cardContainer, cardSurfaceStyle]}>
+                <Text style={[styles.cardSectionLabel, { color: colors.text }]}>NO EARTHQUAKE RECORDS</Text>
+                <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 6 }]}>
+                  GET /api/earthquakes returned 0 seismic events in the database.
+                </Text>
+              </View>
+            ) : (
+              earthquakes.map((eq) => (
+                <Pressable
+                  key={eq.id}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/map',
+                      params: {
+                        hazard: 'Earthquakes',
+                        lat: String(eq.latitude),
+                        lng: String(eq.longitude),
+                        focus: eq.locationDescription,
+                      },
+                    })
+                  }
+                  style={({ pressed }) => [
+                    styles.cardContainer,
+                    cardSurfaceStyle,
+                    pressed && { opacity: 0.82 },
+                  ]}>
+                  <View style={styles.cardHeaderRow}>
+                    <Text style={[styles.cardSectionLabel, { color: colors.textMuted }]}>
+                      MAGNITUDE {eq.magnitude.toFixed(1)} Mw
+                    </Text>
+                    <Text style={[styles.cardTimestamp, { color: colors.textMuted }]}>{formatTimestamp(eq.occurredAt)}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <Text style={[styles.warningLocations, { color: colors.text, flex: 1 }]}>
+                      {eq.locationDescription}
+                    </Text>
+                    <Ionicons name="map-outline" size={16} color="#0284C7" />
+                  </View>
+                  <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 4 }]}>
+                    Depth: {eq.depthKm.toFixed(1)} km • Coords: {eq.latitude.toFixed(2)}°N,{' '}
+                    {eq.longitude.toFixed(2)}°E
+                  </Text>
+                </Pressable>
+              ))
+            )}
+          </>
+        )}
       </ScrollView>
 
       {/* Bottom Navigation */}

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SirGRAMS.Application.Common.Interfaces;
+using SirGRAMS.Infrastructure.ExternalServices.Pagasa;
 using SirGRAMS.Infrastructure.Persistence.Context;
 using SirGRAMS.Infrastructure.Repositories;
 
@@ -36,6 +37,16 @@ public static class DependencyInjection
             VolcanoRepository>();
 
         services.AddScoped<ITyphoonRepository, TyphoonRepository>();
+        services.AddScoped<IFloodRiskRepository, FloodRiskRepository>();
+        services.AddScoped<IAlertNotificationRepository, AlertNotificationRepository>();
+
+        services.AddHttpClient<IPagasaFloodClient, PagasaFloodClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://bagong.pagasa.dost.gov.ph/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("SirGRAMS/1.0");
+            client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+        });
 
         return services;
     }

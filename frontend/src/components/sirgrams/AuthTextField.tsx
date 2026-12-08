@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useAppTheme } from '@/context/ThemeContext';
+
 export const MONO_FONT = Platform.select({
   ios: 'Menlo',
   android: 'monospace',
@@ -45,13 +47,19 @@ export function AuthTextField({
   onBlur,
   ...inputProps
 }: AuthTextFieldProps) {
+  const { colors } = useAppTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isHidden, setIsHidden] = useState(true);
 
   return (
     <View style={styles.field}>
       <View style={styles.labelRow}>
-        <Text style={[styles.label, uppercaseLabel && styles.labelUppercase]}>
+        <Text
+          style={[
+            styles.label,
+            { color: colors.textSecondary },
+            uppercaseLabel && styles.labelUppercase,
+          ]}>
           {uppercaseLabel ? label.toUpperCase() : label}
         </Text>
         {labelAccessory}
@@ -60,17 +68,18 @@ export function AuthTextField({
       <View
         style={[
           styles.inputWrapper,
-          isFocused && styles.inputWrapperFocused,
+          { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+          isFocused && [styles.inputWrapperFocused, { borderColor: '#4A9EFF' }],
           !!errorText && styles.inputWrapperError,
         ]}>
         <Ionicons
           name={icon}
           size={18}
-          color={isFocused ? '#0F172A' : '#94A3B8'}
+          color={isFocused ? colors.text : colors.textMuted}
           style={styles.leadingIcon}
         />
         <TextInput
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={colors.textMuted}
           secureTextEntry={isPassword && isHidden}
           onFocus={(e) => {
             setIsFocused(true);
@@ -80,7 +89,7 @@ export function AuthTextField({
             setIsFocused(false);
             onBlur?.(e);
           }}
-          style={[styles.input, mono && styles.inputMono, style]}
+          style={[styles.input, { color: colors.text }, mono && styles.inputMono, style]}
           {...inputProps}
         />
         {isPassword && (
@@ -93,7 +102,7 @@ export function AuthTextField({
             <Ionicons
               name={isHidden ? 'eye-outline' : 'eye-off-outline'}
               size={18}
-              color="#64748B"
+              color={colors.textMuted}
             />
           </Pressable>
         )}
@@ -102,7 +111,7 @@ export function AuthTextField({
       {errorText ? (
         <Text style={styles.errorText}>{errorText}</Text>
       ) : helperText ? (
-        <Text style={styles.helperText}>{helperText}</Text>
+        <Text style={[styles.helperText, { color: colors.textMuted }]}>{helperText}</Text>
       ) : null}
     </View>
   );
