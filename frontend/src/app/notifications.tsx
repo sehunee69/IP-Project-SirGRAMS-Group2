@@ -16,6 +16,7 @@ import { useRouter } from 'expo-router';
 
 import { NdrrmcAlertModal } from '@/components/sirgrams/NdrrmcAlertModal';
 import { useAppTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
 import {
   AlertNotificationDto,
   CreateAlertNotificationRequest,
@@ -72,6 +73,7 @@ function getIconMeta(hazardType: string, severity: string) {
 export default function NotificationsScreen() {
   const router = useRouter();
   const { colors, isDark } = useAppTheme();
+  const { isAuthenticated } = useAuth();
   const [notifications, setNotifications] = useState<AlertNotificationDto[]>([]);
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
   const [loading, setLoading] = useState(true);
@@ -157,7 +159,7 @@ export default function NotificationsScreen() {
 
   const handleNotificationPress = useCallback(
     async (item: AlertNotificationDto) => {
-      if (!item.isRead) {
+      if (isAuthenticated && !item.isRead) {
         try {
           await markNotificationRead(item.id);
           setNotifications((prev) =>
@@ -174,27 +176,36 @@ export default function NotificationsScreen() {
         router.push({ pathname: '/map', params: { hazard: 'Typhoons' } });
       } else if (item.hazardType === 'Flood') {
         router.push({ pathname: '/map', params: { hazard: 'Floods' } });
+      } else if (item.hazardType === 'Volcano') {
+        router.push({ pathname: '/map', params: { hazard: 'Volcanoes' } });
       } else {
         router.push('/alerts');
       }
     },
-    [router]
+    [isAuthenticated, router]
   );
 
-  const handleAcknowledgeModal = useCallback(async (alert: AlertNotificationDto) => {
-    setAcknowledging(true);
-    try {
-      await markNotificationRead(alert.id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === alert.id ? { ...n, isRead: true } : n))
-      );
-      setActiveNdrrmcAlert(null);
-    } catch (err) {
-      setErrorMessage(formatApiError(err));
-    } finally {
-      setAcknowledging(false);
-    }
-  }, []);
+  const handleAcknowledgeModal = useCallback(
+    async (alert: AlertNotificationDto) => {
+      if (!isAuthenticated) {
+        setActiveNdrrmcAlert(null);
+        return;
+      }
+      setAcknowledging(true);
+      try {
+        await markNotificationRead(alert.id);
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === alert.id ? { ...n, isRead: true } : n))
+        );
+        setActiveNdrrmcAlert(null);
+      } catch (err) {
+        setErrorMessage(formatApiError(err));
+      } finally {
+        setAcknowledging(false);
+      }
+    },
+    [isAuthenticated]
+  );
 
   const handleBroadcastSubmit = useCallback(async () => {
     if (titleInput.trim().length < 3) {
@@ -261,7 +272,7 @@ export default function NotificationsScreen() {
           )}
         </View>
 
-        {unreadCount > 0 ? (
+        {isAuthenticated && unreadCount > 0 ? (
           <Pressable onPress={handleMarkAllRead} hitSlop={8}>
             <Text style={styles.markReadText}>Mark read</Text>
           </Pressable>
@@ -270,36 +281,58 @@ export default function NotificationsScreen() {
         )}
       </View>
 
-      {/* Action Toolbar: Sync High-Risk & NDRRMC Broadcast */}
-      <View
-        style={[
-          styles.toolbar,
-          { backgroundColor: colors.surface, borderBottomColor: colors.border },
-        ]}>
-        <Pressable
-          disabled={syncing}
-          onPress={handleSyncHighRisk}
-          style={({ pressed }) => [
-            styles.toolbarBtnSecondary,
-            { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
-            (pressed || syncing) && styles.cardPressed,
+      {/* Action Toolbar: RBAC-Gated for Registered Users vs Guest Prompt */}
+      {isAuthenticated ? (
+        <View
+          style={[
+            styles.toolbar,
+            { backgroundColor: colors.surface, borderBottomColor: colors.border },
           ]}>
-          <Ionicons name="sync" size={14} color={colors.text} />
-          <Text style={[styles.toolbarBtnSecondaryText, { color: colors.text }]}>
-            {syncing ? 'Syncing...' : 'Sync High-Risk'}
-          </Text>
-        </Pressable>
+          <Pressable
+            disabled={syncing}
+            onPress={handleSyncHighRisk}
+            style={({ pressed }) => [
+              styles.toolbarBtnSecondary,
+              { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+              (pressed || syncing) && styles.cardPressed,
+            ]}>
+            <Ionicons name="sync" size={14} color={colors.text} />
+            <Text style={[styles.toolbarBtnSecondaryText, { color: colors.text }]}>
+              {syncing ? 'Syncing...' : 'Sync High-Risk'}
+            </Text>
+          </Pressable>
 
+          <Pressable
+            onPress={() => {
+              setFormError(null);
+              setShowBroadcastModal(true);
+            }}
+            style={({ pressed }) => [styles.toolbarBtnPrimary, pressed && styles.cardPressed]}>
+            <Ionicons name="megaphone-outline" size={14} color="#FFFFFF" />
+            <Text style={styles.toolbarBtnPrimaryText}>NDRRMC Alert</Text>
+          </Pressable>
+        </View>
+      ) : (
         <Pressable
-          onPress={() => {
-            setFormError(null);
-            setShowBroadcastModal(true);
-          }}
-          style={({ pressed }) => [styles.toolbarBtnPrimary, pressed && styles.cardPressed]}>
-          <Ionicons name="megaphone-outline" size={14} color="#FFFFFF" />
-          <Text style={styles.toolbarBtnPrimaryText}>NDRRMC Alert</Text>
+          onPress={() => router.push('/login')}
+          style={({ pressed }) => [
+            styles.toolbar,
+            {
+              backgroundColor: isDark ? '#172554' : '#EFF6FF',
+              borderBottomColor: isDark ? '#1E3A8A' : '#BFDBFE',
+              justifyContent: 'space-between',
+            },
+            pressed && styles.cardPressed,
+          ]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Ionicons name="lock-closed" size={14} color="#2563EB" />
+            <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#BFDBFE' : '#1E40AF', flex: 1 }}>
+              Guest view — Sign in to manage, sync, or broadcast alerts
+            </Text>
+          </View>
+          <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>Sign In →</Text>
         </Pressable>
-      </View>
+      )}
 
       {/* Error Banner */}
       {errorMessage && (
@@ -432,14 +465,16 @@ export default function NotificationsScreen() {
                       <Text style={[styles.notifTitle, { color: colors.text }]} numberOfLines={1}>
                         {item.title}
                       </Text>
-                      <Pressable
-                        hitSlop={8}
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          handleDismissOne(item.id);
-                        }}>
-                        <Ionicons name="close" size={16} color={colors.textMuted} />
-                      </Pressable>
+                      {isAuthenticated && (
+                        <Pressable
+                          hitSlop={8}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            handleDismissOne(item.id);
+                          }}>
+                          <Ionicons name="close" size={16} color={colors.textMuted} />
+                        </Pressable>
+                      )}
                     </View>
 
                     <Text style={[styles.notifMessage, { color: colors.textSecondary }]}>

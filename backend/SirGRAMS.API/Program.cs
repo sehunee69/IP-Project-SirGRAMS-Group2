@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using SirGRAMS.API.Auth;
+using SirGRAMS.Application.Common.Interfaces;
 using SirGRAMS.Application.Features.Earthquakes.Queries.GetRecentEarthquakes;
 using SirGRAMS.Domain.Entities;
 using SirGRAMS.Infrastructure;
@@ -30,7 +31,9 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddSingleton<IJwtTokenService>(sp => sp.GetRequiredService<JwtTokenService>());
 builder.Services.AddScoped<IPasswordHasher<AppUser>, PasswordHasher<AppUser>>();
+builder.Services.AddScoped<IUserPasswordHasher, UserPasswordHasherService>();
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"] is { Length: >= 32 } configuredKey
     ? configuredKey
@@ -75,28 +78,4 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

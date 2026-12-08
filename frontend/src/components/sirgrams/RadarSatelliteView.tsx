@@ -14,61 +14,43 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import { HazardLayer } from './PhilippineMapSvg';
+import { type TyphoonDto } from '@/services/sirgramsApi';
 
 interface RadarSatelliteViewProps {
   activeLayer?: HazardLayer;
+  typhoon?: TyphoonDto | null;
 }
 
-const LAYER_TELEMETRY: Record<
-  HazardLayer,
-  {
-    header: string;
-    source: string;
-    title: string;
-    metrics: { label: string; value: string; color?: string }[];
+function buildTelemetry(activeLayer: HazardLayer, typhoon?: TyphoonDto | null): {
+  header: string;
+  source: string;
+  title: string;
+  metrics: { label: string; value: string; color?: string }[];
+} {
+  if (typhoon) {
+    return {
+      header: 'LIVE TROPICAL CYCLONE TELEMETRY',
+      source: typhoon.isSample ? 'PAGASA SAMPLE' : 'PAGASA LIVE',
+      title: `TYPHOON ${typhoon.name.toUpperCase()}`,
+      metrics: [
+        { label: 'MAX WINDS', value: `${Math.round(typhoon.maximumSustainedWindKph)} km/h` },
+        { label: 'POSITION', value: `${typhoon.latitude.toFixed(1)}°N ${typhoon.longitude.toFixed(1)}°E` },
+        { label: 'MOVEMENT', value: `${typhoon.movementDirection} ${Math.round(typhoon.movementSpeedKph)} km/h` },
+      ],
+    };
   }
-> = {
-  typhoon: {
-    header: 'LIVE WIND & SATELLITE RADAR',
-    source: 'HIMAWARI-9 / ECMWF',
-    title: 'TYPHOON "AGHON" (ELEANOR)',
+
+  return {
+    header: `LIVE ${activeLayer.toUpperCase()} RADAR`,
+    source: 'SIRGRAMS LIVE',
+    title: 'NO ACTIVE CYCLONE IN PAR',
     metrics: [
-      { label: 'MAX WINDS', value: '175 km/h' },
-      { label: 'POSITION', value: '15.2°N 122.5°E' },
-      { label: 'MOVEMENT', value: 'NNE 15 km/h' },
+      { label: 'MAX WINDS', value: '—' },
+      { label: 'POSITION', value: '—' },
+      { label: 'STATUS', value: 'ALL CLEAR', color: '#38BDF8' },
     ],
-  },
-  rainfall: {
-    header: 'DOPPLER RAIN & WIND RADAR',
-    source: 'PAGASA / WINDY LAYER',
-    title: 'ARCHIPELAGO MOISTURE & MONSOON FLOW',
-    metrics: [
-      { label: 'PEAK RAINFALL', value: '48.5 mm/h', color: '#38BDF8' },
-      { label: 'WIND GUSTS', value: 'ESE 42 km/h' },
-      { label: 'SURFACE TEMP', value: '29°–32°C' },
-    ],
-  },
-  flood: {
-    header: 'HYDROLOGICAL BASIN MONITOR',
-    source: 'PROJECT NOAH / PAGASA',
-    title: 'MARIKINA & PAMPANGA RIVER BASINS',
-    metrics: [
-      { label: 'WATER LEVEL', value: '18.4 m (CRITICAL)', color: '#F87171' },
-      { label: '24H ACCUM.', value: '164 mm' },
-      { label: 'BASIN STATUS', value: 'RED ALERT', color: '#FBBF24' },
-    ],
-  },
-  earthquake: {
-    header: 'LIVE SEISMOGRAPH TELEMETRY',
-    source: 'PHIVOLCS SEISMIC NET',
-    title: 'M 6.2 — 38 KM SE OF MATI, DAVAO ORIENTAL',
-    metrics: [
-      { label: 'MAGNITUDE', value: 'M 6.2', color: '#F87171' },
-      { label: 'DEPTH', value: '24 km (Shallow)' },
-      { label: 'MAX INTENSITY', value: 'PEIS VI' },
-    ],
-  },
-};
+  };
+}
 
 const RADAR_WIND_STREAKS = [
   { x1: 335, y1: 18, x2: 305, y2: 14 },
@@ -85,8 +67,8 @@ const RADAR_WIND_STREAKS = [
   { x1: 82, y1: 126, x2: 110, y2: 118 },
 ];
 
-export function RadarSatelliteView({ activeLayer = 'typhoon' }: RadarSatelliteViewProps) {
-  const data = LAYER_TELEMETRY[activeLayer];
+export function RadarSatelliteView({ activeLayer = 'typhoon', typhoon }: RadarSatelliteViewProps) {
+  const data = buildTelemetry(activeLayer, typhoon);
 
   return (
     <View style={styles.card}>
@@ -183,10 +165,10 @@ export function RadarSatelliteView({ activeLayer = 'typhoon' }: RadarSatelliteVi
           {/* City Labels with Dark Halo */}
           <G>
             {[
-              { label: 'Tuguegarao 29°', x: 182, y: 34 },
-              { label: 'Manila 32°', x: 162, y: 74 },
-              { label: 'Cebu City 31°', x: 196, y: 132 },
-              { label: 'Davao City 32°', x: 222, y: 162 },
+              { label: 'Tuguegarao', x: 182, y: 34 },
+              { label: 'Manila', x: 162, y: 74 },
+              { label: 'Cebu City', x: 196, y: 132 },
+              { label: 'Davao City', x: 222, y: 162 },
             ].map((item) => (
               <G key={item.label}>
                 <SvgText

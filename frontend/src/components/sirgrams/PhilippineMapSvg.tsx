@@ -14,16 +14,34 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import type {
+  EarthquakeDto,
+  FloodRiskDto,
+  OpenWeatherRainfallPoint,
+  TyphoonDto,
+  VolcanoDto,
+} from '@/services/sirgramsApi';
 
-export type HazardLayer = 'typhoon' | 'rainfall' | 'flood' | 'earthquake';
+export type HazardLayer = 'typhoon' | 'rainfall' | 'flood' | 'earthquake' | 'volcano';
 
 interface PhilippineMapProps {
   activeLayer?: HazardLayer;
   searchQuery?: string;
+  earthquakes?: EarthquakeDto[];
+  volcanoes?: VolcanoDto[];
+  typhoons?: TyphoonDto[];
+  floodRisks?: FloodRiskDto[];
+  rainfallPoints?: OpenWeatherRainfallPoint[];
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onLocationPress?: () => void;
   onLegendPress?: () => void;
+}
+
+function projectToSvg(lat: number, lng: number): { x: number; y: number } {
+  const x = Math.max(24, Math.min(376, 176 + (lng - 121.0) * 16.5));
+  const y = Math.max(20, Math.min(500, 156 - (lat - 14.6) * 23.8));
+  return { x, y };
 }
 
 const CITIES = [
@@ -85,6 +103,11 @@ const WIND_STREAKS: { x1: number; y1: number; x2: number; y2: number }[] = [
 export function PhilippineMapSvg({
   activeLayer: controlledLayer,
   searchQuery = '',
+  earthquakes = [],
+  volcanoes = [],
+  typhoons = [],
+  floodRisks = [],
+  rainfallPoints = [],
   onZoomIn,
   onZoomOut,
   onLocationPress,
@@ -418,218 +441,147 @@ export function PhilippineMapSvg({
              ========================================================= */}
           {activeLayer === 'typhoon' && (
             <G>
-              {/* Cone of Uncertainty */}
-              <Polygon
-                points="232,162 192,80 156,20 208,14 256,66"
-                fill="url(#coneGrad)"
-                stroke="#FFFFFF"
-                strokeWidth="1"
-                strokeDasharray="4 3"
-                strokeOpacity="0.65"
-              />
-
-              {/* Historical Track */}
-              <Path
-                d="M 294 206 Q 264 184 232 162"
-                fill="none"
-                stroke="#0F172A"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              <Circle cx="294" cy="206" r="3" fill="#0F172A" stroke="#FFFFFF" strokeWidth="1" />
-              <Circle cx="263" cy="184" r="3" fill="#0F172A" stroke="#FFFFFF" strokeWidth="1" />
-
-              {/* Forecast Track */}
-              <Path
-                d="M 232 162 Q 212 114 198 68 Q 189 42 183 18"
-                fill="none"
-                stroke="#F97316"
-                strokeWidth="2.5"
-                strokeDasharray="5 4"
-                strokeLinecap="round"
-              />
-              <Circle cx="212" cy="114" r="3" fill="#F97316" stroke="#FFFFFF" strokeWidth="1" />
-              <Circle cx="198" cy="68" r="3" fill="#F97316" stroke="#FFFFFF" strokeWidth="1" />
-              <Circle cx="183" cy="18" r="3" fill="#F97316" stroke="#FFFFFF" strokeWidth="1" />
-
-              {/* Typhoon Eye */}
-              <Circle cx="232" cy="162" r="26" fill="url(#eyePulse)" />
-              <Circle cx="232" cy="162" r="15" fill="none" stroke="#FFFFFF" strokeWidth="1" strokeDasharray="3 2" />
-              <Circle cx="232" cy="162" r="7.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="2.2" />
-              <Circle cx="232" cy="162" r="2" fill="#FFFFFF" />
-
-              {/* TCWS Signal #2 Callout Badge */}
-              <G transform="translate(64, 54)">
-                <Rect
-                  x="0"
-                  y="0"
-                  width="112"
-                  height="28"
-                  rx="6"
-                  fill="#EA580C"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.4"
-                />
-                <SvgText x="8" y="12" fontSize="8.2" fontWeight="800" fill="#FFFFFF">
-                  TCWS SIGNAL #2
-                </SvgText>
-                <SvgText x="8" y="22" fontSize="7" fontWeight="600" fill="#FED7AA">
-                  BATANES • CAGAYAN
-                </SvgText>
-                <Polygon points="112,11 120,14 112,17" fill="#EA580C" />
-              </G>
+              {typhoons.map((t) => {
+                const pt = projectToSvg(t.latitude, t.longitude);
+                return (
+                  <G key={t.id}>
+                    <Circle cx={pt.x} cy={pt.y} r="22" fill="url(#eyePulse)" />
+                    <Circle cx={pt.x} cy={pt.y} r="7" fill="#DC2626" stroke="#FFFFFF" strokeWidth="2" />
+                    <SvgText
+                      x={pt.x}
+                      y={pt.y - 12}
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fontWeight="800"
+                      fill="#FFFFFF"
+                      stroke="#0F172A"
+                      strokeWidth="2">
+                      {t.name.toUpperCase()}
+                    </SvgText>
+                    <SvgText
+                      x={pt.x}
+                      y={pt.y - 12}
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fontWeight="800"
+                      fill="#FFFFFF">
+                      {t.name.toUpperCase()}
+                    </SvgText>
+                  </G>
+                );
+              })}
             </G>
           )}
 
           {activeLayer === 'rainfall' && (
             <G>
-              {/* Convective Lightning Markers */}
-              <G fill="#E0F2FE" opacity="0.9">
-                <Polygon points="184,92 180,99 183,99 181,106 188,97 184,97" />
-                <Polygon points="154,258 150,265 153,265 151,272 158,263 154,263" />
-                <Polygon points="242,312 238,319 241,319 239,326 246,317 242,317" />
-              </G>
-
-              {/* Heavy Rainfall Callout Badge */}
-              <G transform="translate(62, 54)">
-                <Rect
-                  x="0"
-                  y="0"
-                  width="116"
-                  height="28"
-                  rx="6"
-                  fill="#0284C7"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.3"
-                />
-                <SvgText x="8" y="12" fontSize="8.2" fontWeight="800" fill="#FFFFFF">
-                  HEAVY RAINFALL
-                </SvgText>
-                <SvgText x="8" y="22" fontSize="7" fontWeight="600" fill="#E0F2FE">
-                  LUZON • SULU SEA (48mm/h)
-                </SvgText>
-                <Polygon points="116,11 124,14 116,17" fill="#0284C7" />
-              </G>
+              {rainfallPoints.map((pt) => {
+                const pos = projectToSvg(pt.latitude, pt.longitude);
+                const color =
+                  pt.advisoryLevel === 'RED'
+                    ? '#DC2626'
+                    : pt.advisoryLevel === 'ORANGE'
+                      ? '#EA580C'
+                      : pt.advisoryLevel === 'YELLOW'
+                        ? '#EAB308'
+                        : '#0284C7';
+                return (
+                  <G key={pt.city}>
+                    <Circle cx={pos.x} cy={pos.y} r="10" fill={color} fillOpacity="0.3" />
+                    <Circle cx={pos.x} cy={pos.y} r="4.5" fill={color} stroke="#FFFFFF" strokeWidth="1.4" />
+                    <SvgText
+                      x={pos.x}
+                      y={pos.y - 8}
+                      textAnchor="middle"
+                      fontSize="7.5"
+                      fontWeight="800"
+                      fill="#FFFFFF"
+                      stroke="#0F172A"
+                      strokeWidth="2">
+                      {`${pt.rainMmPerHr}mm/h • ${pt.temperatureC}°`}
+                    </SvgText>
+                    <SvgText
+                      x={pos.x}
+                      y={pos.y - 8}
+                      textAnchor="middle"
+                      fontSize="7.5"
+                      fontWeight="800"
+                      fill="#FFFFFF">
+                      {`${pt.rainMmPerHr}mm/h • ${pt.temperatureC}°`}
+                    </SvgText>
+                  </G>
+                );
+              })}
             </G>
           )}
 
           {activeLayer === 'flood' && (
             <G>
-              {/* Cagayan Valley Basin */}
-              <Path
-                d="M 195 72 C 201 86, 202 104, 196 116 C 191 114, 190 94, 195 72 Z"
-                fill="#F59E0B"
-                fillOpacity="0.55"
-                stroke="#D97706"
-                strokeWidth="1.1"
-              />
-              {/* Pampanga / Metro Manila / Laguna Lake Basin */}
-              <Circle cx="178" cy="156" r="22" fill="url(#floodHigh)" />
-              <Path
-                d="M 171 138 C 180 144, 183 156, 179 166 C 172 164, 168 152, 171 138 Z"
-                fill="#DC2626"
-                fillOpacity="0.6"
-                stroke="#991B1B"
-                strokeWidth="1.1"
-              />
-              {/* Bicol River Basin */}
-              <Path
-                d="M 218 180 C 228 184, 233 192, 230 199 C 222 197, 216 189, 218 180 Z"
-                fill="#F59E0B"
-                fillOpacity="0.6"
-                stroke="#D97706"
-                strokeWidth="1.1"
-              />
-              {/* Agusan & Cotabato River Basins */}
-              <Circle cx="242" cy="328" r="24" fill="url(#floodHigh)" />
-              <Path
-                d="M 250 302 C 255 314, 255 330, 250 340 C 244 334, 244 316, 250 302 Z"
-                fill="#DC2626"
-                fillOpacity="0.55"
-                stroke="#991B1B"
-                strokeWidth="1.1"
-              />
-              <Circle cx="177" cy="155" r="4" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.4" />
-              <Circle cx="196" cy="94" r="3.8" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="1.4" />
-              <Circle cx="250" cy="322" r="4" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.4" />
+              {floodRisks.length > 0 && (
+                <G>
+                  <Circle cx="196" cy="94" r="5" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.4" />
+                  <Circle cx="177" cy="155" r="5" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.4" />
+                  <Circle cx="222" cy="188" r="5" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.4" />
+                  <Circle cx="250" cy="322" r="5" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.4" />
+                </G>
+              )}
+            </G>
+          )}
 
-              <G transform="translate(52, 144)">
-                <Rect
-                  x="0"
-                  y="0"
-                  width="112"
-                  height="28"
-                  rx="6"
-                  fill="#B45309"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.4"
-                />
-                <SvgText x="8" y="12" fontSize="8.2" fontWeight="800" fill="#FFFFFF">
-                  CRITICAL FLOODING
-                </SvgText>
-                <SvgText x="8" y="22" fontSize="7" fontWeight="600" fill="#FEF3C7">
-                  MARIKINA • PAMPANGA
-                </SvgText>
-                <Polygon points="112,11 120,14 112,17" fill="#B45309" />
-              </G>
+          {activeLayer === 'volcano' && (
+            <G>
+              {volcanoes.map((v) => {
+                const pos = projectToSvg(v.latitude, v.longitude);
+                const level = v.latestBulletin?.alertLevel ?? 0;
+                const fill = level >= 3 ? '#DC2626' : level === 2 ? '#EA580C' : '#D97706';
+                return (
+                  <G key={v.id}>
+                    <Circle cx={pos.x} cy={pos.y} r="12" fill={fill} fillOpacity="0.22" />
+                    <Polygon
+                      points={`${pos.x},${pos.y - 7} ${pos.x - 6},${pos.y + 5} ${pos.x + 6},${pos.y + 5}`}
+                      fill={fill}
+                      stroke="#FFFFFF"
+                      strokeWidth="1.2"
+                    />
+                    <SvgText
+                      x={pos.x}
+                      y={pos.y - 10}
+                      textAnchor="middle"
+                      fontSize="8"
+                      fontWeight="800"
+                      fill="#0F172A"
+                      stroke="#FFFFFF"
+                      strokeWidth="2">
+                      {`${v.name} (L${level})`}
+                    </SvgText>
+                    <SvgText
+                      x={pos.x}
+                      y={pos.y - 10}
+                      textAnchor="middle"
+                      fontSize="8"
+                      fontWeight="800"
+                      fill="#0F172A">
+                      {`${v.name} (L${level})`}
+                    </SvgText>
+                  </G>
+                );
+              })}
             </G>
           )}
 
           {activeLayer === 'earthquake' && (
             <G>
-              {/* Manila Trench */}
-              <Path
-                d="M 160 36 C 148 70, 145 114, 147 156 C 149 170, 154 178, 161 182"
-                fill="none"
-                stroke="#EF4444"
-                strokeWidth="1.8"
-              />
-              <Polygon points="150,68 157,71 149,75" fill="#EF4444" />
-              <Polygon points="146,106 153,109 146,113" fill="#EF4444" />
-              <Polygon points="147,144 154,147 147,151" fill="#EF4444" />
-              <Polygon points="152,172 159,171 156,178" fill="#EF4444" />
-
-              {/* Philippine Trench */}
-              <Path
-                d="M 224 84 C 224 98, 218 106, 216 108 C 238 112, 252 136, 260 166 C 268 202, 276 248, 282 300 C 286 334, 290 360, 290 382"
-                fill="none"
-                stroke="#EF4444"
-                strokeWidth="1.8"
-              />
-              <Polygon points="222,94 215,96 221,101" fill="#EF4444" />
-              <Polygon points="250,138 243,141 251,145" fill="#EF4444" />
-              <Polygon points="260,172 253,175 261,179" fill="#EF4444" />
-              <Polygon points="267,208 260,211 268,215" fill="#EF4444" />
-              <Polygon points="273,246 266,249 274,253" fill="#EF4444" />
-              <Polygon points="279,284 272,287 280,291" fill="#EF4444" />
-              <Polygon points="284,322 277,325 285,329" fill="#EF4444" />
-              <Polygon points="288,358 281,361 289,365" fill="#EF4444" />
-
-              {/* Primary Epicenters */}
-              <Circle cx="274" cy="322" r="16" fill="#F59E0B" fillOpacity="0.25" />
-              <Circle cx="274" cy="322" r="8" fill="#F59E0B" stroke="#451A03" strokeWidth="1.2" />
-              <Circle cx="265" cy="336" r="14" fill="#EF4444" fillOpacity="0.25" />
-              <Circle cx="265" cy="336" r="6.5" fill="#F97316" stroke="#451A03" strokeWidth="1.2" />
-
-              <G transform="translate(132, 308)">
-                <Rect
-                  x="0"
-                  y="0"
-                  width="118"
-                  height="28"
-                  rx="6"
-                  fill="#DC2626"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.4"
-                />
-                <SvgText x="8" y="12" fontSize="8.2" fontWeight="800" fill="#FFFFFF">
-                  M 6.2 EARTHQUAKE
-                </SvgText>
-                <SvgText x="8" y="22" fontSize="7" fontWeight="600" fill="#FEE2E2">
-                  DAVAO ORIENTAL • 24km
-                </SvgText>
-                <Polygon points="118,11 126,14 118,17" fill="#DC2626" />
-              </G>
+              {earthquakes.slice(0, 20).map((eq) => {
+                const pos = projectToSvg(eq.latitude, eq.longitude);
+                const r = eq.magnitude >= 5 ? 8 : eq.magnitude >= 4 ? 6 : 4.5;
+                const fill = eq.magnitude >= 5 ? '#DC2626' : eq.magnitude >= 4 ? '#F59E0B' : '#3B82F6';
+                return (
+                  <G key={eq.id}>
+                    <Circle cx={pos.x} cy={pos.y} r={r + 4} fill={fill} fillOpacity="0.22" />
+                    <Circle cx={pos.x} cy={pos.y} r={r} fill={fill} stroke="#FFFFFF" strokeWidth="1.2" />
+                  </G>
+                );
+              })}
             </G>
           )}
 

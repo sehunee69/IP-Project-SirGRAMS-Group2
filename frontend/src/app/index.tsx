@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -8,23 +8,20 @@ import {
   RefreshControl,
   ActivityIndicator,
   useWindowDimensions,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Ionicons,
-  MaterialCommunityIcons,
-} from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 
-import { SirgramsHeader } from '@/components/sirgrams/SirgramsHeader';
-import { SirgramsBottomNav } from '@/components/sirgrams/SirgramsBottomNav';
-import { NdrrmcAlertModal } from '@/components/sirgrams/NdrrmcAlertModal';
-import { TelemetryCard } from '@/components/sirgrams/TelemetryCard';
-import { HazardLegendBar } from '@/components/sirgrams/HazardLegendBar';
-import { GoBagModal } from '@/components/sirgrams/GoBagModal';
-import { useAppTheme } from '@/context/ThemeContext';
-import { useAuth } from '@/context/AuthContext';
-import { SURVIVAL_KIT_ITEMS } from '@/app/go-bag';
+import { SirgramsHeader } from "@/components/sirgrams/SirgramsHeader";
+import { SirgramsBottomNav } from "@/components/sirgrams/SirgramsBottomNav";
+import { NdrrmcAlertModal } from "@/components/sirgrams/NdrrmcAlertModal";
+import { TelemetryCard } from "@/components/sirgrams/TelemetryCard";
+import { HazardLegendBar } from "@/components/sirgrams/HazardLegendBar";
+import { GoBagModal } from "@/components/sirgrams/GoBagModal";
+import { useAppTheme } from "@/context/ThemeContext";
+import { useAuth } from "@/context/AuthContext";
+import { SURVIVAL_KIT_ITEMS } from "@/app/go-bag";
 import {
   AlertNotificationDto,
   EarthquakeDto,
@@ -39,9 +36,9 @@ import {
   fetchVolcanoStatuses,
   formatApiError,
   markNotificationRead,
-} from '@/services/sirgramsApi';
+} from "@/services/sirgramsApi";
 
-type DataStatus = 'loading' | 'live' | 'error';
+type DataStatus = "loading" | "live" | "error";
 
 interface LiveAlertItem {
   id: string;
@@ -58,9 +55,9 @@ interface LiveAlertItem {
 }
 
 function formatPhtTime(date: Date): string {
-  return date.toLocaleTimeString('en-PH', {
-    hour: 'numeric',
-    minute: '2-digit',
+  return date.toLocaleTimeString("en-PH", {
+    hour: "numeric",
+    minute: "2-digit",
     hour12: true,
   });
 }
@@ -83,10 +80,11 @@ export default function DashboardScreen() {
   const [floodRisks, setFloodRisks] = useState<FloodRiskDto[]>([]);
   const [unreadAlerts, setUnreadAlerts] = useState<AlertNotificationDto[]>([]);
   const [acknowledgingId, setAcknowledgingId] = useState<string | null>(null);
-  const [earthquakeStatus, setEarthquakeStatus] = useState<DataStatus>('loading');
-  const [volcanoStatus, setVolcanoStatus] = useState<DataStatus>('loading');
-  const [typhoonStatus, setTyphoonStatus] = useState<DataStatus>('loading');
-  const [floodStatus, setFloodStatus] = useState<DataStatus>('loading');
+  const [earthquakeStatus, setEarthquakeStatus] =
+    useState<DataStatus>("loading");
+  const [volcanoStatus, setVolcanoStatus] = useState<DataStatus>("loading");
+  const [typhoonStatus, setTyphoonStatus] = useState<DataStatus>("loading");
+  const [floodStatus, setFloodStatus] = useState<DataStatus>("loading");
   const [earthquakeError, setEarthquakeError] = useState<string | null>(null);
   const [volcanoError, setVolcanoError] = useState<string | null>(null);
   const [typhoonError, setTyphoonError] = useState<string | null>(null);
@@ -112,88 +110,92 @@ export default function DashboardScreen() {
     setTyphoonError(null);
     setFloodError(null);
 
-    const [eqResult, volResult, typResult, floodResult, notifResult] = await Promise.allSettled([
-      fetchRecentEarthquakes(10, signal),
-      fetchVolcanoStatuses(signal),
-      fetchActiveTyphoons(10, signal),
-      fetchFloodRisks(undefined, signal),
-      fetchNotifications({ unreadOnly: true, limit: 10 }, signal),
-    ]);
+    const [eqResult, volResult, typResult, floodResult, notifResult] =
+      await Promise.allSettled([
+        fetchRecentEarthquakes(10, signal),
+        fetchVolcanoStatuses(signal),
+        fetchActiveTyphoons(10, signal),
+        fetchFloodRisks(undefined, signal),
+        fetchNotifications({ unreadOnly: true, limit: 10 }, signal),
+      ]);
 
     if (signal?.aborted) return;
 
-    if (eqResult.status === 'fulfilled') {
+    if (eqResult.status === "fulfilled") {
       setEarthquakes(eqResult.value);
-      setEarthquakeStatus('live');
+      setEarthquakeStatus("live");
     } else {
       setEarthquakes([]);
-      setEarthquakeStatus('error');
+      setEarthquakeStatus("error");
       setEarthquakeError(formatApiError(eqResult.reason));
     }
 
-    if (volResult.status === 'fulfilled') {
+    if (volResult.status === "fulfilled") {
       setVolcanoes(volResult.value);
-      setVolcanoStatus('live');
+      setVolcanoStatus("live");
     } else {
       setVolcanoes([]);
-      setVolcanoStatus('error');
+      setVolcanoStatus("error");
       setVolcanoError(formatApiError(volResult.reason));
     }
 
-    if (typResult.status === 'fulfilled') {
+    if (typResult.status === "fulfilled") {
       setTyphoons(typResult.value);
-      setTyphoonStatus('live');
+      setTyphoonStatus("live");
     } else {
       setTyphoons([]);
-      setTyphoonStatus('error');
+      setTyphoonStatus("error");
       setTyphoonError(formatApiError(typResult.reason));
     }
 
-    if (floodResult.status === 'fulfilled') {
+    if (floodResult.status === "fulfilled") {
       setFloodRisks(floodResult.value);
-      setFloodStatus('live');
+      setFloodStatus("live");
     } else {
       setFloodRisks([]);
-      setFloodStatus('error');
+      setFloodStatus("error");
       setFloodError(formatApiError(floodResult.reason));
     }
 
-    if (notifResult.status === 'fulfilled') {
+    if (notifResult.status === "fulfilled") {
       setUnreadAlerts(notifResult.value);
     }
 
     if (
-      eqResult.status === 'fulfilled' ||
-      volResult.status === 'fulfilled' ||
-      typResult.status === 'fulfilled' ||
-      floodResult.status === 'fulfilled'
+      eqResult.status === "fulfilled" ||
+      volResult.status === "fulfilled" ||
+      typResult.status === "fulfilled" ||
+      floodResult.status === "fulfilled"
     ) {
       setLastUpdated(new Date());
     }
   }, []);
 
-  const handleAcknowledgeNdrrmc = useCallback(async (alert: AlertNotificationDto) => {
-    setAcknowledgingId(alert.id);
-    try {
-      await markNotificationRead(alert.id);
-      setUnreadAlerts((prev) => prev.filter((item) => item.id !== alert.id));
-    } catch (err) {
-      console.error('Failed to acknowledge NDRRMC alert:', err);
-    } finally {
-      setAcknowledgingId(null);
-    }
-  }, []);
+  const handleAcknowledgeNdrrmc = useCallback(
+    async (alert: AlertNotificationDto) => {
+      setAcknowledgingId(alert.id);
+      try {
+        await markNotificationRead(alert.id);
+        setUnreadAlerts((prev) => prev.filter((item) => item.id !== alert.id));
+      } catch (err) {
+        console.error("Failed to acknowledge NDRRMC alert:", err);
+      } finally {
+        setAcknowledgingId(null);
+      }
+    },
+    [],
+  );
 
   const activeNdrrmcAlert = useMemo(
     () => unreadAlerts.find((n) => n.isNdrrmcAlert && !n.isRead) ?? null,
-    [unreadAlerts]
+    [unreadAlerts],
   );
 
   const hasUnread = unreadAlerts.length > 0;
   const topFloodBasin = floodRisks[0] ?? null;
   const elevatedFloodCount = useMemo(
-    () => floodRisks.filter((b) => b.riskLevel !== 'LOW').length,
-    [floodRisks]
+    () => floodRisks.filter((b) => b.riskLevel !== "LOW").length,
+    [floodRisks],
   );
 
   useEffect(() => {
@@ -220,72 +222,110 @@ export default function DashboardScreen() {
   }, [volcanoes]);
 
   const activeVolcanoCount = useMemo(
-    () => volcanoes.filter((v) => (v.latestBulletin?.alertLevel ?? 0) > 0).length,
-    [volcanoes]
+    () =>
+      volcanoes.filter((v) => (v.latestBulletin?.alertLevel ?? 0) > 0).length,
+    [volcanoes],
   );
 
   const liveAlerts = useMemo<LiveAlertItem[]>(() => {
     const items: LiveAlertItem[] = [];
 
     for (const typhoon of typhoons) {
+      if (typhoon.maximumSustainedWindKph < 62) continue;
       items.push({
         id: `typhoon-${typhoon.id}`,
         title: `Typhoon ${typhoon.name}`,
         body: `Max winds ${Math.round(typhoon.maximumSustainedWindKph)} km/h (gusts ${Math.round(typhoon.gustinessKph)} km/h), moving ${typhoon.movementDirection} at ${Math.round(typhoon.movementSpeedKph)} km/h.`,
         timeLabel: formatIsoTime(typhoon.observedAt),
-        severityLabel: typhoon.isSample ? 'DEMO' : 'ACTIVE',
-        severityBg: '#FEE2E2',
-        severityColor: '#DC2626',
+        severityLabel: typhoon.isSample ? "DEMO" : "ACTIVE",
+        severityBg: "#FEE2E2",
+        severityColor: "#DC2626",
         regionTag: `${typhoon.latitude.toFixed(1)}°N, ${typhoon.longitude.toFixed(1)}°E`,
-        iconBg: '#DC2626',
-        iconName: 'warning',
-        onPress: () => router.push('/alerts'),
+        iconBg: "#DC2626",
+        iconName: "warning",
+        onPress: () =>
+          router.push({ pathname: "/alerts", params: { tab: "Typhoon" } }),
       });
     }
 
     for (const volcano of volcanoes) {
       const level = volcano.latestBulletin?.alertLevel ?? 0;
-      if (level <= 0) continue;
+      if (level < 2) continue;
       items.push({
         id: `volcano-${volcano.id}`,
         title: `${volcano.name} — Alert Level ${level}`,
-        body: volcano.latestBulletin?.alertDescription || 'Elevated volcanic activity reported.',
-        timeLabel: volcano.latestBulletin?.bulletinDate ?? '',
-        severityLabel: level >= 3 ? 'CRITICAL' : level === 2 ? 'MODERATE' : 'WATCH',
-        severityBg: level >= 3 ? '#FEE2E2' : level === 2 ? '#FFEDD5' : '#FEF9C3',
-        severityColor: level >= 3 ? '#DC2626' : level === 2 ? '#EA580C' : '#A16207',
+        body:
+          volcano.latestBulletin?.alertDescription ||
+          "Elevated volcanic activity reported.",
+        timeLabel: volcano.latestBulletin?.bulletinDate ?? "",
+        severityLabel: level >= 3 ? "CRITICAL" : "HIGH",
+        severityBg: level >= 3 ? "#FEE2E2" : "#FFEDD5",
+        severityColor: level >= 3 ? "#DC2626" : "#EA580C",
         regionTag: volcano.province.toUpperCase(),
-        iconBg: '#D97706',
-        iconName: 'flame',
-        onPress: () => router.push('/alerts'),
+        iconBg: "#D97706",
+        iconName: "flame",
+        onPress: () =>
+          router.push({ pathname: "/alerts", params: { tab: "Volcano" } }),
       });
     }
 
-    for (const eq of earthquakes.slice(0, 5)) {
+    for (const eq of earthquakes) {
+      if (eq.magnitude < 4.5) continue;
       const isStrong = eq.magnitude >= 5.0;
       items.push({
         id: `eq-${eq.id}`,
         title: `M ${eq.magnitude.toFixed(1)} Earthquake`,
         body: `${eq.locationDescription} • Depth ${eq.depthKm.toFixed(1)} km`,
         timeLabel: formatIsoTime(eq.occurredAt),
-        severityLabel: isStrong ? 'CRITICAL' : 'SEISMIC',
-        severityBg: isStrong ? '#FEE2E2' : '#E0F2FE',
-        severityColor: isStrong ? '#DC2626' : '#0284C7',
+        severityLabel: isStrong ? "CRITICAL" : "HIGH",
+        severityBg: isStrong ? "#FEE2E2" : "#FFEDD5",
+        severityColor: isStrong ? "#DC2626" : "#EA580C",
         regionTag: `${eq.latitude.toFixed(2)}°N, ${eq.longitude.toFixed(2)}°E`,
-        iconBg: isStrong ? '#DC2626' : '#0284C7',
-        iconName: 'pulse',
-        onPress: () => router.push({ pathname: '/map', params: { hazard: 'Earthquakes' } }),
+        iconBg: isStrong ? "#DC2626" : "#EA580C",
+        iconName: "pulse",
+        onPress: () =>
+          router.push({
+            pathname: "/map",
+            params: {
+              hazard: "Earthquakes",
+              lat: String(eq.latitude),
+              lng: String(eq.longitude),
+              focus: eq.locationDescription,
+            },
+          }),
+      });
+    }
+
+    for (const basin of floodRisks) {
+      if (basin.riskLevel !== "HIGH" && basin.riskLevel !== "CRITICAL") continue;
+      const isCritical = basin.riskLevel === "CRITICAL";
+      items.push({
+        id: `flood-${basin.id}`,
+        title: `${basin.basinName} River Basin — ${basin.riskLevel}`,
+        body: `PAGASA Status: ${basin.status} • Rainfall Advisory: ${basin.rainfallAdvisoryLevel}`,
+        timeLabel: formatIsoTime(basin.observedAt),
+        severityLabel: basin.riskLevel,
+        severityBg: isCritical ? "#FEE2E2" : "#FFEDD5",
+        severityColor: isCritical ? "#DC2626" : "#EA580C",
+        regionTag: basin.basinCode.toUpperCase(),
+        iconBg: isCritical ? "#DC2626" : "#D97706",
+        iconName: "water",
+        onPress: () =>
+          router.push({
+            pathname: "/map",
+            params: { hazard: "Floods", focus: basin.basinCode },
+          }),
       });
     }
 
     return items;
-  }, [earthquakes, router, typhoons, volcanoes]);
+  }, [earthquakes, floodRisks, router, typhoons, volcanoes]);
 
   const anyLoading =
-    earthquakeStatus === 'loading' ||
-    volcanoStatus === 'loading' ||
-    typhoonStatus === 'loading' ||
-    floodStatus === 'loading';
+    earthquakeStatus === "loading" ||
+    volcanoStatus === "loading" ||
+    typhoonStatus === "loading" ||
+    floodStatus === "loading";
   const apiErrors = [
     earthquakeError ? `Earthquakes: ${earthquakeError}` : null,
     volcanoError ? `Volcanoes: ${volcanoError}` : null,
@@ -294,7 +334,7 @@ export default function DashboardScreen() {
   ].filter(Boolean) as string[];
 
   const handleNotificationPress = () => {
-    router.push('/notifications');
+    router.push("/notifications");
   };
 
   const handleMenuPress = () => {
@@ -302,12 +342,12 @@ export default function DashboardScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeContainer, { backgroundColor: colors.background }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeContainer, { backgroundColor: colors.background }]}
+      edges={["top"]}
+    >
       {/* Integrated Header */}
-      <SirgramsHeader
-        onMenuPress={handleMenuPress}
-        hasUnreadNotifications={hasUnread}
-      />
+      <SirgramsHeader hasUnreadNotifications={hasUnread} />
 
       {/* Main Scrollable Content */}
       <ScrollView
@@ -316,57 +356,15 @@ export default function DashboardScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
-        }>
-        
+        }
+      >
         {/* Title Block */}
         <View style={styles.titleSection}>
-          <Text style={[styles.pageTitle, { color: colors.text }]}>Overview</Text>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>
+            Overview
+          </Text>
           <Text style={[styles.pageSubtitle, { color: colors.textMuted }]}>
             Real-time risk assessment for the Philippine Archipelago.
-          </Text>
-        </View>
-
-        {/* Status / Warning Banner */}
-        <View
-          style={[
-            styles.warningCard,
-            { backgroundColor: colors.warningBg, borderColor: colors.warningBorder },
-          ]}>
-          <View style={styles.warningTopRow}>
-            <View style={styles.warningIconBadge}>
-              <Ionicons
-                name={apiErrors.length > 0 ? 'alert-circle' : 'warning'}
-                size={18}
-                color="#FFFFFF"
-              />
-            </View>
-            <View style={styles.warningTextContainer}>
-              <Text style={[styles.warningTitle, { color: colors.warningTitle }]}>
-                {apiErrors.length > 0
-                  ? 'Backend API Error'
-                  : anyLoading
-                    ? 'Syncing Hazard Data...'
-                    : liveAlerts.length > 0
-                      ? `${liveAlerts.length} Active Hazard ${liveAlerts.length === 1 ? 'Event' : 'Events'}`
-                      : 'All Clear — No Active Hazard Events'}
-              </Text>
-              <Text style={[styles.warningDescription, { color: colors.warningBody }]}>
-                {apiErrors.length > 0
-                  ? apiErrors.join(' | ')
-                  : anyLoading
-                    ? 'Fetching live records from SirGRAMS.API...'
-                    : liveAlerts.length > 0
-                      ? 'Live records retrieved from SirGRAMS.API. Pull down to refresh.'
-                      : 'No earthquakes, active typhoons, or elevated volcano alerts in the database.'}
-              </Text>
-            </View>
-          </View>
-          <Text style={styles.warningTimestamp}>
-            {lastUpdated
-              ? `UPDATED: ${formatPhtTime(lastUpdated)} PHT`
-              : anyLoading
-                ? 'CONNECTING TO API...'
-                : 'NOT SYNCED'}
           </Text>
         </View>
 
@@ -378,40 +376,54 @@ export default function DashboardScreen() {
                 title="Earthquakes"
                 icon={<Ionicons name="pulse" size={17} color={colors.icon} />}
                 badgeLabel={
-                  earthquakeStatus === 'live'
+                  earthquakeStatus === "live"
                     ? `${earthquakes.length} LIVE`
-                    : earthquakeStatus === 'error'
-                      ? 'ERROR'
-                      : 'SYNCING'
+                    : earthquakeStatus === "error"
+                      ? "ERROR"
+                      : "SYNCING"
                 }
                 severity={
                   latestEarthquake
                     ? latestEarthquake.magnitude >= 5.0
-                      ? 'critical'
+                      ? "critical"
                       : latestEarthquake.magnitude >= 4.0
-                        ? 'high'
-                        : 'normal'
-                    : 'neutral'
+                        ? "high"
+                        : "normal"
+                    : "neutral"
                 }
-                loading={earthquakeStatus === 'loading'}
+                loading={earthquakeStatus === "loading"}
                 error={earthquakeError}
-                value={latestEarthquake ? latestEarthquake.magnitude.toFixed(1) : '—'}
-                unit={latestEarthquake ? 'Mw' : undefined}
+                value={
+                  latestEarthquake ? latestEarthquake.magnitude.toFixed(1) : "—"
+                }
+                unit={latestEarthquake ? "Mw" : undefined}
                 subtitle={
                   latestEarthquake
                     ? latestEarthquake.locationDescription
-                    : 'No earthquakes recorded yet'
+                    : "No earthquakes recorded yet"
                 }
                 footerMeta={
                   latestEarthquake
                     ? `Depth ${latestEarthquake.depthKm.toFixed(1)} km`
-                    : 'GET /api/earthquakes'
+                    : "GET /api/earthquakes"
                 }
                 observedAtLabel={
-                  latestEarthquake ? formatIsoTime(latestEarthquake.occurredAt) : undefined
+                  latestEarthquake
+                    ? formatIsoTime(latestEarthquake.occurredAt)
+                    : undefined
                 }
                 onPress={() =>
-                  router.push({ pathname: '/map', params: { hazard: 'Earthquakes' } })
+                  router.push({
+                    pathname: "/map",
+                    params: latestEarthquake
+                      ? {
+                          hazard: "Earthquakes",
+                          lat: String(latestEarthquake.latitude),
+                          lng: String(latestEarthquake.longitude),
+                          focus: latestEarthquake.locationDescription,
+                        }
+                      : { hazard: "Earthquakes" },
+                  })
                 }
               />
             </View>
@@ -419,46 +431,66 @@ export default function DashboardScreen() {
             <View style={isWide ? styles.twoColCell : undefined}>
               <TelemetryCard
                 title="Volcanoes"
-                icon={<MaterialCommunityIcons name="volcano" size={18} color={colors.icon} />}
+                icon={
+                  <MaterialCommunityIcons
+                    name="volcano"
+                    size={18}
+                    color={colors.icon}
+                  />
+                }
                 badgeLabel={
-                  volcanoStatus === 'live'
-                    ? `${activeVolcanoCount} ALERT${activeVolcanoCount === 1 ? '' : 'S'}`
-                    : volcanoStatus === 'error'
-                      ? 'ERROR'
-                      : 'SYNCING'
+                  volcanoStatus === "live"
+                    ? `${activeVolcanoCount} ALERT${activeVolcanoCount === 1 ? "" : "S"}`
+                    : volcanoStatus === "error"
+                      ? "ERROR"
+                      : "SYNCING"
                 }
                 severity={
                   highestAlertVolcano?.latestBulletin
                     ? highestAlertVolcano.latestBulletin.alertLevel >= 3
-                      ? 'critical'
+                      ? "critical"
                       : highestAlertVolcano.latestBulletin.alertLevel === 2
-                        ? 'high'
+                        ? "high"
                         : highestAlertVolcano.latestBulletin.alertLevel === 1
-                          ? 'advisory'
-                          : 'normal'
-                    : 'neutral'
+                          ? "advisory"
+                          : "normal"
+                    : "neutral"
                 }
-                loading={volcanoStatus === 'loading'}
+                loading={volcanoStatus === "loading"}
                 error={volcanoError}
                 value={
                   highestAlertVolcano
                     ? `L${highestAlertVolcano.latestBulletin?.alertLevel ?? 0}`
-                    : '—'
+                    : "—"
                 }
-                unit={highestAlertVolcano ? 'Alert' : undefined}
+                unit={highestAlertVolcano ? "Alert" : undefined}
                 subtitle={
                   highestAlertVolcano?.latestBulletin?.alertDescription ||
                   (volcanoes.length > 0
                     ? `${volcanoes.length} monitored volcanoes`
-                    : 'No volcano bulletins recorded yet')
+                    : "No volcano bulletins recorded yet")
                 }
                 footerMeta={
                   highestAlertVolcano
                     ? `${highestAlertVolcano.name}, ${highestAlertVolcano.province}`
-                    : 'GET /api/volcanoes'
+                    : "GET /api/volcanoes"
                 }
-                observedAtLabel={highestAlertVolcano?.latestBulletin?.bulletinDate}
-                onPress={() => router.push('/alerts')}
+                observedAtLabel={
+                  highestAlertVolcano?.latestBulletin?.bulletinDate
+                }
+                onPress={() =>
+                  router.push({
+                    pathname: "/map",
+                    params: highestAlertVolcano
+                      ? {
+                          hazard: "Volcanoes",
+                          lat: String(highestAlertVolcano.latitude),
+                          lng: String(highestAlertVolcano.longitude),
+                          focus: highestAlertVolcano.name,
+                        }
+                      : { hazard: "Volcanoes" },
+                  })
+                }
               />
             </View>
           </View>
@@ -475,44 +507,56 @@ export default function DashboardScreen() {
                   />
                 }
                 badgeLabel={
-                  typhoonStatus === 'live'
+                  typhoonStatus === "live"
                     ? typhoons[0]?.isSample
-                      ? 'DEMO'
+                      ? "DEMO"
                       : `${typhoons.length} ACTIVE`
-                    : typhoonStatus === 'error'
-                      ? 'ERROR'
-                      : 'SYNCING'
+                    : typhoonStatus === "error"
+                      ? "ERROR"
+                      : "SYNCING"
                 }
                 severity={
                   typhoons[0]
                     ? typhoons[0].maximumSustainedWindKph >= 118
-                      ? 'critical'
-                      : 'high'
-                    : 'normal'
+                      ? "critical"
+                      : "high"
+                    : "normal"
                 }
-                loading={typhoonStatus === 'loading'}
+                loading={typhoonStatus === "loading"}
                 error={typhoonError}
                 value={
                   typhoons[0]
                     ? `${Math.round(typhoons[0].maximumSustainedWindKph)}`
-                    : '0'
+                    : "0"
                 }
-                unit={typhoons[0] ? 'km/h' : 'Active'}
+                unit={typhoons[0] ? "km/h" : "Active"}
                 subtitle={
                   typhoons[0]
                     ? `Typhoon ${typhoons[0].name} (Gusts ${Math.round(typhoons[0].gustinessKph)} km/h)`
-                    : 'No active typhoons in PAR'
+                    : "No active typhoons in PAR"
                 }
                 footerMeta={
                   typhoons[0]
                     ? `${typhoons[0].movementDirection} at ${Math.round(typhoons[0].movementSpeedKph)} km/h`
-                    : 'GET /api/typhoons'
+                    : "GET /api/typhoons"
                 }
                 observedAtLabel={
-                  typhoons[0] ? formatIsoTime(typhoons[0].observedAt) : undefined
+                  typhoons[0]
+                    ? formatIsoTime(typhoons[0].observedAt)
+                    : undefined
                 }
                 onPress={() =>
-                  router.push({ pathname: '/map', params: { hazard: 'Typhoons' } })
+                  router.push({
+                    pathname: "/map",
+                    params: typhoons[0]
+                      ? {
+                          hazard: "Typhoons",
+                          lat: String(typhoons[0].latitude),
+                          lng: String(typhoons[0].longitude),
+                          focus: typhoons[0].name,
+                        }
+                      : { hazard: "Typhoons" },
+                  })
                 }
               />
             </View>
@@ -522,49 +566,120 @@ export default function DashboardScreen() {
                 title="Flood Risk"
                 icon={<Ionicons name="water" size={17} color={colors.icon} />}
                 badgeLabel={
-                  floodStatus === 'live'
+                  floodStatus === "live"
                     ? elevatedFloodCount > 0
                       ? `${elevatedFloodCount} ELEVATED`
                       : `${floodRisks.length} BASINS`
-                    : floodStatus === 'error'
-                      ? 'ERROR'
-                      : 'SYNCING'
+                    : floodStatus === "error"
+                      ? "ERROR"
+                      : "SYNCING"
                 }
                 severity={
                   topFloodBasin
-                    ? topFloodBasin.riskLevel === 'CRITICAL'
-                      ? 'critical'
-                      : topFloodBasin.riskLevel === 'HIGH'
-                        ? 'high'
-                        : topFloodBasin.riskLevel === 'MODERATE'
-                          ? 'advisory'
-                          : 'normal'
-                    : 'neutral'
+                    ? topFloodBasin.riskLevel === "CRITICAL"
+                      ? "critical"
+                      : topFloodBasin.riskLevel === "HIGH"
+                        ? "high"
+                        : topFloodBasin.riskLevel === "MODERATE"
+                          ? "advisory"
+                          : "normal"
+                    : "neutral"
                 }
-                loading={floodStatus === 'loading'}
+                loading={floodStatus === "loading"}
                 error={floodError}
-                value={topFloodBasin ? topFloodBasin.riskLevel : '—'}
-                unit={topFloodBasin ? topFloodBasin.rainfallAdvisoryLevel : undefined}
+                value={topFloodBasin ? topFloodBasin.riskLevel : "—"}
+                unit={
+                  topFloodBasin
+                    ? topFloodBasin.rainfallAdvisoryLevel
+                    : undefined
+                }
                 subtitle={
                   topFloodBasin
                     ? `${topFloodBasin.basinName} • ${topFloodBasin.status}`
-                    : 'No PAGASA basin records synced yet'
+                    : "No PAGASA basin records synced yet"
                 }
                 footerMeta={
                   topFloodBasin
                     ? `PAGASA: ${floodRisks.length} Major River Basins`
-                    : 'GET /api/floods'
+                    : "GET /api/floods"
                 }
                 observedAtLabel={
-                  topFloodBasin ? formatIsoTime(topFloodBasin.observedAt) : undefined
+                  topFloodBasin
+                    ? formatIsoTime(topFloodBasin.observedAt)
+                    : undefined
                 }
                 onPress={() =>
-                  router.push({ pathname: '/map', params: { hazard: 'Floods' } })
+                  router.push({
+                    pathname: "/map",
+                    params: topFloodBasin
+                      ? {
+                          hazard: "Floods",
+                          focus: topFloodBasin.basinCode,
+                        }
+                      : { hazard: "Floods" },
+                  })
                 }
               />
             </View>
           </View>
         </View>
+
+        {/* Status / Warning Banner (Active High-Level Events) */}
+        <Pressable
+          onPress={() => router.push("/alerts")}
+          style={({ pressed }) => [
+            styles.warningCard,
+            {
+              backgroundColor: colors.warningBg,
+              borderColor: colors.warningBorder,
+            },
+            pressed && styles.cardPressed,
+          ]}
+        >
+          <View style={styles.warningTopRow}>
+            <View style={styles.warningIconBadge}>
+              <Ionicons
+                name={apiErrors.length > 0 ? "alert-circle" : "warning"}
+                size={18}
+                color="#FFFFFF"
+              />
+            </View>
+            <View style={styles.warningTextContainer}>
+              <Text
+                style={[styles.warningTitle, { color: colors.warningTitle }]}
+              >
+                {apiErrors.length > 0
+                  ? "Backend API Error"
+                  : anyLoading
+                    ? "Syncing Hazard Data..."
+                    : liveAlerts.length > 0
+                      ? `${liveAlerts.length} Active High-Level ${liveAlerts.length === 1 ? "Event" : "Events"}`
+                      : "All Clear — No High-Level Events"}
+              </Text>
+              <Text
+                style={[
+                  styles.warningDescription,
+                  { color: colors.warningBody },
+                ]}
+              >
+                {apiErrors.length > 0
+                  ? apiErrors.join(" | ")
+                  : anyLoading
+                    ? "Fetching live records from SirGRAMS.API..."
+                    : liveAlerts.length > 0
+                      ? "Counting Volcano L2+, M 4.5+ quakes, active storms (≥62 km/h), and High/Critical floods. Tap to view alerts."
+                      : "No high-level volcanic (L2+), seismic (M 4.5+), cyclone, or flood alerts active."}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.warningTimestamp}>
+            {lastUpdated
+              ? `UPDATED: ${formatPhtTime(lastUpdated)} PHT`
+              : anyLoading
+                ? "CONNECTING TO API..."
+                : "NOT SYNCED"}
+          </Text>
+        </Pressable>
 
         {/* Compact PANaHON-style Risk Telemetry Legend */}
         <View style={{ marginBottom: 18 }}>
@@ -578,17 +693,33 @@ export default function DashboardScreen() {
           </Text>
         </View>
 
-        <View style={styles.rainfallScaleRow}>
+        <Pressable
+          onPress={() =>
+            router.push({ pathname: "/map", params: { hazard: "Rainfall" } })
+          }
+          style={({ pressed }) => [
+            styles.rainfallScaleRow,
+            pressed && styles.cardPressed,
+          ]}
+        >
           <View
             style={[
               styles.scaleCard,
               styles.yellowScale,
-              isDark && { backgroundColor: '#2B2310', borderColor: '#854D0E' },
-            ]}>
-            <Text style={[styles.scaleName, { color: isDark ? '#FACC15' : '#854D0E' }]}>
+              isDark && { backgroundColor: "#2B2310", borderColor: "#854D0E" },
+            ]}
+          >
+            <Text
+              style={[
+                styles.scaleName,
+                { color: isDark ? "#FACC15" : "#854D0E" },
+              ]}
+            >
               YELLOW
             </Text>
-            <Text style={[styles.scaleRange, { color: colors.text }]}>7.5–15 mm/hr</Text>
+            <Text style={[styles.scaleRange, { color: colors.text }]}>
+              7.5–15 mm/hr
+            </Text>
             <Text style={[styles.scaleDesc, { color: colors.textSecondary }]}>
               Potentially hazardous
             </Text>
@@ -598,56 +729,71 @@ export default function DashboardScreen() {
             style={[
               styles.scaleCard,
               styles.orangeScale,
-              isDark && { backgroundColor: '#2D1A10', borderColor: '#C2410C' },
-            ]}>
-            <Text style={[styles.scaleName, { color: isDark ? '#FB923C' : '#9A3412' }]}>
+              isDark && { backgroundColor: "#2D1A10", borderColor: "#C2410C" },
+            ]}
+          >
+            <Text
+              style={[
+                styles.scaleName,
+                { color: isDark ? "#FB923C" : "#9A3412" },
+              ]}
+            >
               ORANGE
             </Text>
-            <Text style={[styles.scaleRange, { color: colors.text }]}>15–30 mm/hr</Text>
-            <Text style={[styles.scaleDesc, { color: colors.textSecondary }]}>Hazardous</Text>
+            <Text style={[styles.scaleRange, { color: colors.text }]}>
+              15–30 mm/hr
+            </Text>
+            <Text style={[styles.scaleDesc, { color: colors.textSecondary }]}>
+              Hazardous
+            </Text>
           </View>
 
           <View
             style={[
               styles.scaleCard,
               styles.redScale,
-              isDark && { backgroundColor: '#2D1216', borderColor: '#B91C1C' },
-            ]}>
-            <Text style={[styles.scaleName, { color: isDark ? '#F87171' : '#991B1B' }]}>
+              isDark && { backgroundColor: "#2D1216", borderColor: "#B91C1C" },
+            ]}
+          >
+            <Text
+              style={[
+                styles.scaleName,
+                { color: isDark ? "#F87171" : "#991B1B" },
+              ]}
+            >
               RED
             </Text>
-            <Text style={[styles.scaleRange, { color: colors.text }]}>&gt;30 mm/hr</Text>
+            <Text style={[styles.scaleRange, { color: colors.text }]}>
+              &gt;30 mm/hr
+            </Text>
             <Text style={[styles.scaleDesc, { color: colors.textSecondary }]}>
               Extremely hazardous
             </Text>
           </View>
-        </View>
+        </Pressable>
 
         {/* Go-Health Bag & Calamity Preparedness Checklist (RBAC-Protected) */}
         <View style={styles.alertsSectionHeader}>
           <Text style={[styles.alertsTitle, { color: colors.text }]}>
             Go-Health Bag &amp; Preparedness
           </Text>
-          <Pressable
-            onPress={() =>
-              isAuthenticated ? setGoBagModalVisible(true) : router.push('/login')
-            }
-            style={({ pressed }) => [pressed && styles.cardPressed]}>
-            <Text style={styles.viewAllText}>
-              {isAuthenticated ? 'OPEN CHECKLIST →' : 'SIGN IN TO UNLOCK →'}
-            </Text>
-          </Pressable>
         </View>
 
         <Pressable
           onPress={() =>
-            isAuthenticated ? setGoBagModalVisible(true) : router.push('/login')
+            isAuthenticated ? setGoBagModalVisible(true) : router.push("/login")
           }
           style={({ pressed }) => [
             styles.feedPanel,
-            { backgroundColor: colors.surface, borderColor: colors.border, padding: 14, gap: 10 },
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              padding: 14,
+              gap: 10,
+            },
             pressed && styles.cardPressed,
-          ]}>
+          ]}
+        >
           {isAuthenticated ? (
             (() => {
               const totalKit = SURVIVAL_KIT_ITEMS.length;
@@ -661,22 +807,37 @@ export default function DashboardScreen() {
                           width: 36,
                           height: 36,
                           borderRadius: 9,
-                          backgroundColor: isDark ? '#143322' : '#DCFCE7',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <MaterialCommunityIcons name="medical-bag" size={20} color="#22C55E" />
+                          backgroundColor: isDark ? "#143322" : "#DCFCE7",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <MaterialCommunityIcons
+                          name="medical-bag"
+                          size={20}
+                          color="#22C55E"
+                        />
                       </View>
                       <View>
                         <Text style={[styles.feedName, { color: colors.text }]}>
                           Essential Survival Kit Checklist
                         </Text>
-                        <Text style={[styles.feedEndpoint, { color: colors.textMuted }]}>
-                          {packedCount} of {totalKit} items packed ({pct}% ready)
+                        <Text
+                          style={[
+                            styles.feedEndpoint,
+                            { color: colors.textMuted },
+                          ]}
+                        >
+                          {packedCount} of {totalKit} items packed ({pct}%
+                          ready)
                         </Text>
                       </View>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                    <Ionicons
+                      name="chevron-forward"
+                      size={18}
+                      color={colors.textMuted}
+                    />
                   </View>
 
                   <View
@@ -684,27 +845,42 @@ export default function DashboardScreen() {
                       height: 6,
                       borderRadius: 3,
                       backgroundColor: colors.surfaceMuted,
-                      overflow: 'hidden',
-                    }}>
+                      overflow: "hidden",
+                    }}
+                  >
                     <View
                       style={{
                         width: `${pct}%`,
-                        height: '100%',
+                        height: "100%",
                         borderRadius: 3,
-                        backgroundColor: pct >= 75 ? '#22C55E' : '#F59E0B',
+                        backgroundColor: pct >= 75 ? "#22C55E" : "#F59E0B",
                       }}
                     />
                   </View>
 
                   <View style={styles.quickOpsRow}>
-                    {['Essential', 'Typhoon / Flood', 'Earthquake', 'Volcano'].map((cat) => (
+                    {[
+                      "Essential",
+                      "Typhoon / Flood",
+                      "Earthquake",
+                      "Volcano",
+                    ].map((cat) => (
                       <View
                         key={cat}
                         style={[
                           styles.kitTag,
-                          { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
-                        ]}>
-                        <Text style={[styles.kitTagText, { color: colors.textSecondary }]}>
+                          {
+                            backgroundColor: colors.surfaceMuted,
+                            borderColor: colors.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.kitTagText,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
                           {cat}
                         </Text>
                       </View>
@@ -721,22 +897,29 @@ export default function DashboardScreen() {
                     width: 36,
                     height: 36,
                     borderRadius: 9,
-                    backgroundColor: isDark ? '#1E3A5F' : '#EFF6FF',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <Ionicons name="lock-closed" size={18} color="#2563EB" />
+                    backgroundColor: isDark ? "#1E3A5F" : "#EFF6FF",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Ionicons name="lock-closed" size={11} color="#2563EB" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.feedName, { color: colors.text }]}>
-                    Sign In to Unlock Go-Health Bag
+                    Sign In to Unlock
                   </Text>
-                  <Text style={[styles.feedEndpoint, { color: colors.textMuted }]}>
+                  <Text
+                    style={[styles.feedEndpoint, { color: colors.textMuted }]}
+                  >
                     Registered users save survival kit progress across sessions
                   </Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={colors.textMuted}
+              />
             </View>
           )}
         </Pressable>
@@ -750,36 +933,50 @@ export default function DashboardScreen() {
 
         <View style={styles.quickOpsRow}>
           <Pressable
-            onPress={() => router.push({ pathname: '/map', params: { hazard: 'Earthquakes' } })}
+            onPress={() =>
+              router.push({
+                pathname: "/map",
+                params: { hazard: "Earthquakes" },
+              })
+            }
             style={({ pressed }) => [
               styles.quickOpChip,
               { backgroundColor: colors.surface, borderColor: colors.border },
               pressed && styles.cardPressed,
-            ]}>
+            ]}
+          >
             <Ionicons name="map-outline" size={15} color="#0284C7" />
-            <Text style={[styles.quickOpText, { color: colors.text }]}>Open Live Map</Text>
+            <Text style={[styles.quickOpText, { color: colors.text }]}>
+              Open Live Map
+            </Text>
           </Pressable>
 
           <Pressable
-            onPress={() => router.push('/alerts')}
+            onPress={() => router.push("/alerts")}
             style={({ pressed }) => [
               styles.quickOpChip,
               { backgroundColor: colors.surface, borderColor: colors.border },
               pressed && styles.cardPressed,
-            ]}>
+            ]}
+          >
             <Ionicons name="warning-outline" size={15} color="#D97706" />
-            <Text style={[styles.quickOpText, { color: colors.text }]}>All Bulletins</Text>
+            <Text style={[styles.quickOpText, { color: colors.text }]}>
+              All Bulletins
+            </Text>
           </Pressable>
 
           <Pressable
-            onPress={() => router.push('/notifications')}
+            onPress={() => router.push("/notifications")}
             style={({ pressed }) => [
               styles.quickOpChip,
               { backgroundColor: colors.surface, borderColor: colors.border },
               pressed && styles.cardPressed,
-            ]}>
+            ]}
+          >
             <Ionicons name="megaphone-outline" size={15} color="#DC2626" />
-            <Text style={[styles.quickOpText, { color: colors.text }]}>NDRRMC Push</Text>
+            <Text style={[styles.quickOpText, { color: colors.text }]}>
+              NDRRMC Push
+            </Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -800,7 +997,7 @@ export default function DashboardScreen() {
         acknowledging={acknowledgingId !== null}
         onAcknowledge={handleAcknowledgeNdrrmc}
         onViewDetails={() => {
-          router.push('/notifications');
+          router.push("/notifications");
         }}
       />
     </SafeAreaView>
@@ -810,11 +1007,11 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   safeContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   scrollContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   contentContainer: {
     paddingHorizontal: 16,
@@ -826,55 +1023,55 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     fontSize: 28,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: "800",
+    color: "#0F172A",
     letterSpacing: -0.5,
   },
   pageSubtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: "#64748B",
     marginTop: 4,
     lineHeight: 18,
   },
   warningCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: "#FEF2F2",
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: "#FECACA",
     borderRadius: 12,
     padding: 14,
     marginBottom: 16,
   },
   warningTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 12,
   },
   warningIconBadge: {
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: '#DC2626',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
   },
   warningTextContainer: {
     flex: 1,
   },
   warningTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#DC2626',
+    fontWeight: "700",
+    color: "#DC2626",
     marginBottom: 3,
   },
   warningDescription: {
     fontSize: 12,
-    color: '#334155',
+    color: "#334155",
     lineHeight: 17,
   },
   warningTimestamp: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#991B1B',
+    fontWeight: "700",
+    color: "#991B1B",
     marginTop: 10,
     letterSpacing: 0.5,
   },
@@ -883,12 +1080,12 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   metricCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
     borderRadius: 12,
     padding: 14,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
@@ -898,92 +1095,92 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 6,
   },
   cardHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   cardCategoryTitle: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontWeight: "700",
+    color: "#0F172A",
   },
   timeBadge: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: "#F1F5F9",
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
   timeBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#475569',
+    fontWeight: "700",
+    color: "#475569",
   },
   activeBadge: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: "#EFF6FF",
   },
   activeBadgeText: {
-    color: '#2563EB',
+    color: "#2563EB",
   },
   valueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
+    flexDirection: "row",
+    alignItems: "baseline",
     gap: 6,
     marginVertical: 2,
   },
   majorValue: {
     fontSize: 32,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: "800",
+    color: "#0F172A",
     letterSpacing: -1,
   },
   majorValueText: {
     fontSize: 26,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: "800",
+    color: "#0F172A",
     letterSpacing: -0.5,
   },
   unitText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#94A3B8',
+    fontWeight: "600",
+    color: "#94A3B8",
   },
   metricSublabel: {
     fontSize: 12,
-    color: '#64748B',
+    color: "#64748B",
     marginBottom: 10,
   },
   cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: "#F1F5F9",
   },
   locationText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
+    fontWeight: "700",
+    color: "#334155",
   },
   trendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 4,
   },
   trendText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#0284C7',
+    fontWeight: "700",
+    color: "#0284C7",
   },
   saturationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
   saturationRing: {
@@ -991,24 +1188,24 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     borderWidth: 2,
-    borderColor: '#EA580C',
+    borderColor: "#EA580C",
   },
   saturationText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
+    fontWeight: "700",
+    color: "#334155",
   },
   sectionHeader: {
     marginBottom: 8,
   },
   sectionTitle: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
+    fontWeight: "800",
+    color: "#64748B",
     letterSpacing: 0.6,
   },
   rainfallScaleRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 8,
     marginBottom: 16,
   },
@@ -1019,45 +1216,45 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   yellowScale: {
-    backgroundColor: '#FEFCE8',
-    borderColor: '#FEF08A',
+    backgroundColor: "#FEFCE8",
+    borderColor: "#FEF08A",
   },
   orangeScale: {
-    backgroundColor: '#FFF7ED',
-    borderColor: '#FED7AA',
+    backgroundColor: "#FFF7ED",
+    borderColor: "#FED7AA",
   },
   redScale: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: "#FEF2F2",
+    borderColor: "#FECACA",
   },
   scaleName: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 0.5,
     marginBottom: 2,
   },
   scaleRange: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontWeight: "700",
+    color: "#0F172A",
     marginBottom: 2,
   },
   scaleDesc: {
     fontSize: 9,
-    color: '#64748B',
+    color: "#64748B",
     lineHeight: 12,
   },
   thunderstormCard: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: "#FFFBEB",
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: "#FDE68A",
     borderRadius: 10,
     padding: 12,
     marginBottom: 20,
   },
   thunderstormTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     marginBottom: 6,
   },
@@ -1065,84 +1262,84 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 6,
-    backgroundColor: '#FEF3C7',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+    justifyContent: "center",
   },
   thunderstormHeading: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#92400E',
+    fontWeight: "800",
+    color: "#92400E",
     letterSpacing: 0.3,
   },
   thunderstormText: {
     fontSize: 12,
-    color: '#78350F',
+    color: "#78350F",
     lineHeight: 17,
   },
   alertsSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
   alertsTitle: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: "800",
+    color: "#0F172A",
   },
   viewAllText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#2563EB',
+    fontWeight: "800",
+    color: "#2563EB",
     letterSpacing: 0.4,
   },
   alertsList: {
     gap: 10,
   },
   alertRowCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: "#E2E8F0",
     borderRadius: 10,
     padding: 12,
   },
   alertTopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 6,
   },
   alertLeftHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   alertIconBadge: {
     width: 24,
     height: 24,
     borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   alertItemTitle: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontWeight: "700",
+    color: "#0F172A",
   },
   alertTime: {
     fontSize: 11,
-    fontWeight: '600',
-    color: '#94A3B8',
+    fontWeight: "600",
+    color: "#94A3B8",
   },
   alertBody: {
     fontSize: 12,
-    color: '#475569',
+    color: "#475569",
     lineHeight: 16,
     marginBottom: 10,
   },
   tagsRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 6,
   },
   pillBadge: {
@@ -1152,31 +1349,31 @@ const styles = StyleSheet.create({
   },
   pillBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 0.3,
   },
   errorInlineText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#DC2626',
+    fontWeight: "600",
+    color: "#DC2626",
     marginVertical: 8,
     lineHeight: 16,
   },
   metricsGridWide: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 12,
   },
   gridCell: {
-    width: '48.8%',
+    width: "48.8%",
   },
   oneColStack: {
     gap: 12,
   },
   twoColRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 12,
-    alignItems: 'stretch',
+    alignItems: "stretch",
   },
   twoColCell: {
     flex: 1,
@@ -1185,18 +1382,18 @@ const styles = StyleSheet.create({
   feedPanel: {
     borderWidth: 1,
     borderRadius: 12,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   feedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   feedLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
   },
   feedDot: {
@@ -1206,33 +1403,33 @@ const styles = StyleSheet.create({
   },
   feedName: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   feedEndpoint: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: "500",
     marginTop: 1,
   },
   feedRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
   feedCount: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   quickOpsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
   },
   quickOpChip: {
     flex: 1,
     minWidth: 105,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     gap: 6,
     borderWidth: 1,
     borderRadius: 10,
@@ -1241,12 +1438,12 @@ const styles = StyleSheet.create({
   },
   quickOpText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   feedRowCompact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   kitTag: {
     paddingHorizontal: 9,
@@ -1256,6 +1453,6 @@ const styles = StyleSheet.create({
   },
   kitTagText: {
     fontSize: 10.5,
-    fontWeight: '700',
+    fontWeight: "700",
   },
 });

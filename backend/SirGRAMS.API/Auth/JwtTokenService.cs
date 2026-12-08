@@ -2,11 +2,12 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
+using SirGRAMS.Application.Common.Interfaces;
 using SirGRAMS.Domain.Entities;
 
 namespace SirGRAMS.API.Auth;
 
-public sealed class JwtTokenService(IConfiguration configuration)
+public sealed class JwtTokenService(IConfiguration configuration) : IJwtTokenService
 {
     public const string DefaultDevSigningKey = "SirGRAMS-Dev-Only-JWT-Signing-Key-Change-In-Production-2026!";
 

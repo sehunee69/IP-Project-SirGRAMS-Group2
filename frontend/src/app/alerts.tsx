@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { SirgramsHeader } from '@/components/sirgrams/SirgramsHeader';
 import { SirgramsBottomNav } from '@/components/sirgrams/SirgramsBottomNav';
@@ -29,7 +29,6 @@ import {
   fetchTyphoonHistory,
   fetchVolcanoStatuses,
   formatApiError,
-  syncFloodRisksFromPagasa,
 } from '@/services/sirgramsApi';
 
 type AlertSubTab = 'Typhoon' | 'Flood' | 'Volcano' | 'Quake';
@@ -66,8 +65,27 @@ function getWindCategory(kph: number): string {
 
 export default function TyphoonAlertScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ tab?: string }>();
   const { colors, isDark } = useAppTheme();
-  const [activeSubTab, setActiveSubTab] = useState<AlertSubTab>('Typhoon');
+  const initialTab: AlertSubTab =
+    params.tab === 'Typhoon' ||
+    params.tab === 'Flood' ||
+    params.tab === 'Volcano' ||
+    params.tab === 'Quake'
+      ? params.tab
+      : 'Typhoon';
+  const [activeSubTab, setActiveSubTab] = useState<AlertSubTab>(initialTab);
+
+  useEffect(() => {
+    if (
+      params.tab === 'Typhoon' ||
+      params.tab === 'Flood' ||
+      params.tab === 'Volcano' ||
+      params.tab === 'Quake'
+    ) {
+      setActiveSubTab(params.tab);
+    }
+  }, [params.tab]);
   const [typhoons, setTyphoons] = useState<TyphoonDto[]>([]);
   const [typhoonHistory, setTyphoonHistory] = useState<TyphoonPositionDto[]>([]);
   const [floodRisks, setFloodRisks] = useState<FloodRiskDto[]>([]);
@@ -75,7 +93,6 @@ export default function TyphoonAlertScreen() {
   const [earthquakes, setEarthquakes] = useState<EarthquakeDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [syncingFloods, setSyncingFloods] = useState(false);
   const [typhoonError, setTyphoonError] = useState<string | null>(null);
   const [floodError, setFloodError] = useState<string | null>(null);
   const [volcanoError, setVolcanoError] = useState<string | null>(null);
@@ -160,19 +177,6 @@ export default function TyphoonAlertScreen() {
     await loadAll();
     setRefreshing(false);
   }, [loadAll]);
-
-  const handleSyncPagasaFloods = useCallback(async () => {
-    setSyncingFloods(true);
-    setFloodError(null);
-    try {
-      const result = await syncFloodRisksFromPagasa();
-      setFloodRisks(result.basins);
-    } catch (err) {
-      setFloodError(formatApiError(err));
-    } finally {
-      setSyncingFloods(false);
-    }
-  }, []);
 
   const activeTyphoon = typhoons[0] ?? null;
 
@@ -299,7 +303,7 @@ export default function TyphoonAlertScreen() {
                   </View>
                 </Pressable>
 
-                <RadarSatelliteView />
+                <RadarSatelliteView typhoon={activeTyphoon} />
 
                 <View style={[styles.cardContainer, cardSurfaceStyle]}>
                   <View style={styles.cardHeaderRow}>
@@ -411,29 +415,6 @@ export default function TyphoonAlertScreen() {
           </>
         ) : activeSubTab === 'Flood' ? (
           <>
-            <View style={[styles.cardContainer, cardSurfaceStyle]}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={[styles.cardSectionLabel, { color: colors.text }]}>PAGASA 18 MAJOR RIVER BASINS</Text>
-                <Pressable
-                  disabled={syncingFloods}
-                  onPress={handleSyncPagasaFloods}
-                  style={{
-                    backgroundColor: isDark ? '#2563EB' : '#0F172A',
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 6,
-                    opacity: syncingFloods ? 0.6 : 1,
-                  }}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>
-                    {syncingFloods ? 'SYNCING...' : 'SYNC PAGASA'}
-                  </Text>
-                </Pressable>
-              </View>
-              <Text style={[styles.warningDetails, { color: colors.textSecondary }]}>
-                Live hydrological statuses scraped from bagong.pagasa.dost.gov.ph/flood#flood-information.
-              </Text>
-            </View>
-
             {floodError ? (
               <View style={styles.tcwsBanner}>
                 <View style={styles.tcwsTextCol}>
@@ -445,7 +426,7 @@ export default function TyphoonAlertScreen() {
               <View style={[styles.cardContainer, cardSurfaceStyle]}>
                 <Text style={[styles.cardSectionLabel, { color: colors.text }]}>NO FLOOD BASIN DATA</Text>
                 <Text style={[styles.warningDetails, { color: colors.textSecondary, marginTop: 6 }]}>
-                  GET /api/floods returned 0 river basins. Tap SYNC PAGASA above to fetch live data.
+                  GET /api/floods returned 0 river basins. Swipe down to refresh live statuses.
                 </Text>
               </View>
             ) : (

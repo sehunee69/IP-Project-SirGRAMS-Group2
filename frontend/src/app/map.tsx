@@ -430,7 +430,7 @@ export default function MapScreen() {
           badgeColor: '#0284C7',
           timestamp: 'LIVE',
           title: 'No Flood Basins Synced',
-          subtitle: 'GET /api/floods returned 0 river basins. Sync PAGASA on Alerts > Flood.',
+          subtitle: 'GET /api/floods returned 0 river basins. Pull down on Alerts to refresh.',
           col1Label: 'BASINS',
           col1Value: '0',
           col2Label: 'SOURCE',

@@ -39,6 +39,9 @@ public static class DependencyInjection
         services.AddScoped<ITyphoonRepository, TyphoonRepository>();
         services.AddScoped<IFloodRiskRepository, FloodRiskRepository>();
         services.AddScoped<IAlertNotificationRepository, AlertNotificationRepository>();
+        services.AddScoped<IAppUserRepository, AppUserRepository>();
+        services.AddScoped<IUserGoBagRepository, UserGoBagRepository>();
+        services.AddScoped<IPagasaFloodService, PagasaFloodServiceAdapter>();
 
         services.AddHttpClient<IPagasaFloodClient, PagasaFloodClient>(client =>
         {

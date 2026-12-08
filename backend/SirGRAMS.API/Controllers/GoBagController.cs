@@ -1,20 +1,19 @@
 using System.Security.Claims;
-using System.Text.Json;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using SirGRAMS.Domain.Entities;
-using SirGRAMS.Infrastructure.Persistence.Context;
+using SirGRAMS.Application.Features.GoBag.Commands.UpdateUserGoBag;
+using SirGRAMS.Application.Features.GoBag.DTOs;
+using SirGRAMS.Application.Features.GoBag.Queries.GetUserGoBag;
 
 namespace SirGRAMS.API.Controllers;
 
-public sealed record GoBagStateDto(List<string> CheckedItemIds, DateTimeOffset UpdatedAt);
 public sealed record UpdateGoBagRequest(List<string> CheckedItemIds);
 
 [ApiController]
 [Route("api/gobag")]
 [Authorize(Roles = "registered,admin")]
-public sealed class GoBagController(AppDbContext dbContext) : ControllerBase
+public sealed class GoBagController(ISender mediator) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<GoBagStateDto>> GetMyGoBag(
@@ -23,17 +22,8 @@ public sealed class GoBagController(AppDbContext dbContext) : ControllerBase
         var userId = GetCurrentUserId();
         if (userId is null) return Unauthorized();
 
-        var record = await dbContext.UserGoBagStates
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.UserId == userId.Value, cancellationToken);
-
-        if (record is null)
-        {
-            return Ok(new GoBagStateDto([], DateTimeOffset.UtcNow));
-        }
-
-        var items = JsonSerializer.Deserialize<List<string>>(record.CheckedItemIdsJson) ?? [];
-        return Ok(new GoBagStateDto(items, record.UpdatedAt));
+        var result = await mediator.Send(new GetUserGoBagQuery(userId.Value), cancellationToken);
+        return Ok(result);
     }
 
     [HttpPut]
@@ -44,30 +34,10 @@ public sealed class GoBagController(AppDbContext dbContext) : ControllerBase
         var userId = GetCurrentUserId();
         if (userId is null) return Unauthorized();
 
-        var sanitized = (request.CheckedItemIds ?? [])
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => id.Trim())
-            .Distinct()
-            .Take(50)
-            .ToList();
-
-        var json = JsonSerializer.Serialize(sanitized);
-
-        var record = await dbContext.UserGoBagStates
-            .FirstOrDefaultAsync(x => x.UserId == userId.Value, cancellationToken);
-
-        if (record is null)
-        {
-            record = UserGoBagState.Create(userId.Value, json);
-            await dbContext.UserGoBagStates.AddAsync(record, cancellationToken);
-        }
-        else
-        {
-            record.UpdateItems(json);
-        }
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return Ok(new GoBagStateDto(sanitized, record.UpdatedAt));
+        var result = await mediator.Send(
+            new UpdateUserGoBagCommand(userId.Value, request.CheckedItemIds),
+            cancellationToken);
+        return Ok(result);
     }
 
     private Guid? GetCurrentUserId()

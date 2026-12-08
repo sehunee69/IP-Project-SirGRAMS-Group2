@@ -11,6 +11,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import { useAppTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
 import {
   AlertNotificationDto,
   deleteNotification,
@@ -65,6 +66,7 @@ export function NotificationDropdownModal({
 }: NotificationDropdownModalProps) {
   const router = useRouter();
   const { colors, isDark } = useAppTheme();
+  const { isAuthenticated } = useAuth();
   const [items, setItems] = useState<AlertNotificationDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -130,7 +132,7 @@ export function NotificationDropdownModal({
   };
 
   const handlePressItem = async (item: AlertNotificationDto) => {
-    if (!item.isRead) {
+    if (isAuthenticated && !item.isRead) {
       try {
         await markNotificationRead(item.id);
         setItems((prev) => {
@@ -189,22 +191,35 @@ export function NotificationDropdownModal({
             </View>
 
             <View style={styles.headerActions}>
-              <Pressable
-                disabled={syncing}
-                onPress={handleSync}
-                hitSlop={6}
-                style={({ pressed }) => [
-                  styles.iconAction,
-                  { backgroundColor: colors.surfaceMuted },
-                  (pressed || syncing) && styles.pressed,
-                ]}
-                accessibilityLabel="Sync high-risk alerts">
-                <Ionicons name="sync" size={14} color={colors.icon} />
-              </Pressable>
+              {isAuthenticated ? (
+                <>
+                  <Pressable
+                    disabled={syncing}
+                    onPress={handleSync}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                      styles.iconAction,
+                      { backgroundColor: colors.surfaceMuted },
+                      (pressed || syncing) && styles.pressed,
+                    ]}
+                    accessibilityLabel="Sync high-risk alerts">
+                    <Ionicons name="sync" size={14} color={colors.icon} />
+                  </Pressable>
 
-              {unreadCount > 0 && (
-                <Pressable onPress={handleMarkAllRead} hitSlop={6}>
-                  <Text style={styles.markReadText}>Mark read</Text>
+                  {unreadCount > 0 && (
+                    <Pressable onPress={handleMarkAllRead} hitSlop={6}>
+                      <Text style={styles.markReadText}>Mark read</Text>
+                    </Pressable>
+                  )}
+                </>
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    router.push('/login');
+                  }}
+                  hitSlop={6}>
+                  <Text style={styles.markReadText}>Sign in</Text>
                 </Pressable>
               )}
 
@@ -271,14 +286,16 @@ export function NotificationDropdownModal({
                           numberOfLines={1}>
                           {item.title}
                         </Text>
-                        <Pressable
-                          hitSlop={8}
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            handleDismiss(item.id);
-                          }}>
-                          <Ionicons name="close" size={14} color={colors.textMuted} />
-                        </Pressable>
+                        {isAuthenticated && (
+                          <Pressable
+                            hitSlop={8}
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              handleDismiss(item.id);
+                            }}>
+                            <Ionicons name="close" size={14} color={colors.textMuted} />
+                          </Pressable>
+                        )}
                       </View>
 
                       <Text
