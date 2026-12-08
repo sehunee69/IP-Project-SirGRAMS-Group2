@@ -13,6 +13,10 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import { AuthTextField } from '@/components/sirgrams/AuthTextField';
+import { SirgramsLogoBadge } from '@/components/sirgrams/SirgramsLogoBadge';
+import { useAppTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+import { formatApiError } from '@/services/sirgramsApi';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -21,19 +25,26 @@ type FieldErrors = Partial<Record<'fullName' | 'email' | 'password' | 'confirmPa
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const { colors } = useAppTheme();
+  const { register } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const isFilled =
     fullName.trim() !== '' && email.trim() !== '' && password !== '' && confirmPassword !== '';
-  const canSubmit = isFilled && agreed;
+  const canSubmit = isFilled && agreed && !submitting;
 
-  const handleSignUp = () => {
+  const handleSignUp = async () => {
     const nextErrors: FieldErrors = {};
+    if (fullName.trim().length < 2) {
+      nextErrors.fullName = 'Enter your full name.';
+    }
     if (!EMAIL_PATTERN.test(email.trim())) {
       nextErrors.email = 'Enter a valid email address.';
     }
@@ -44,14 +55,22 @@ export default function RegisterScreen() {
       nextErrors.confirmPassword = 'Passwords do not match.';
     }
     setErrors(nextErrors);
+    setSubmitError(null);
     if (Object.keys(nextErrors).length > 0) return;
 
-    // TODO: submit to the backend registration endpoint once it exists.
-    router.replace('/login');
+    setSubmitting(true);
+    try {
+      await register(fullName.trim(), email.trim(), password);
+      router.replace('/');
+    } catch (err) {
+      setSubmitError(formatApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <SafeAreaView style={styles.safeContainer}>
+    <SafeAreaView style={[styles.safeContainer, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -59,15 +78,15 @@ export default function RegisterScreen() {
           contentContainerStyle={styles.contentContainer}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {/* Card Header */}
-            <View style={styles.cardHeader}>
+            <View style={[styles.cardHeader, { borderBottomColor: colors.borderSubtle }]}>
               <View style={styles.brandRow}>
-                <MaterialCommunityIcons name="finance" size={24} color="#0F172A" />
-                <Text style={styles.brandTitle}>SirGRAMS</Text>
+                <SirgramsLogoBadge size="sm" />
+                <Text style={[styles.brandTitle, { color: colors.text }]}>SirGRAMS</Text>
               </View>
-              <Text style={styles.pageTitle}>Create Account</Text>
-              <Text style={styles.pageSubtitle}>
+              <Text style={[styles.pageTitle, { color: colors.text }]}>Create Account</Text>
+              <Text style={[styles.pageSubtitle, { color: colors.textMuted }]}>
                 Enter your details to access the hazard monitoring platform.
               </Text>
             </View>
@@ -144,6 +163,26 @@ export default function RegisterScreen() {
                 </Text>
               </Pressable>
 
+              {submitError && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    backgroundColor: '#FEF2F2',
+                    borderWidth: 1,
+                    borderColor: '#FECACA',
+                    borderRadius: 8,
+                    padding: 10,
+                    marginBottom: 10,
+                  }}>
+                  <Ionicons name="alert-circle" size={16} color="#DC2626" />
+                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: '#DC2626' }}>
+                    {submitError}
+                  </Text>
+                </View>
+              )}
+
               <Pressable
                 onPress={handleSignUp}
                 disabled={!canSubmit}
@@ -154,7 +193,9 @@ export default function RegisterScreen() {
                   !canSubmit && styles.primaryButtonDisabled,
                   pressed && styles.buttonPressed,
                 ]}>
-                <Text style={styles.primaryButtonText}>Sign Up</Text>
+                <Text style={styles.primaryButtonText}>
+                  {submitting ? 'Creating Account...' : 'Sign Up'}
+                </Text>
               </Pressable>
             </View>
 

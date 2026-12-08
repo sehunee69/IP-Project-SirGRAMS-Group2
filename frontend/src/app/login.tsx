@@ -13,25 +13,39 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import { AuthTextField, MONO_FONT } from '@/components/sirgrams/AuthTextField';
+import { SirgramsLogoBadge } from '@/components/sirgrams/SirgramsLogoBadge';
+import { useAppTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+import { formatApiError } from '@/services/sirgramsApi';
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { colors, isDark } = useAppTheme();
+  const { login } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!identifier.trim() || !password) {
-      setError('Enter your email or username and password.');
+      setError('Enter your email and password.');
       return;
     }
     setError(null);
-    // TODO: authenticate against the backend once the auth endpoint exists.
-    router.replace('/');
+    setSubmitting(true);
+    try {
+      await login(identifier.trim(), password);
+      router.replace('/');
+    } catch (err) {
+      setError(formatApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <SafeAreaView style={styles.safeContainer}>
+    <SafeAreaView style={[styles.safeContainer, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -39,17 +53,17 @@ export default function LoginScreen() {
           contentContainerStyle={styles.contentContainer}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {/* Decorative corner accent */}
             <View style={styles.cornerAccent} />
 
             {/* Brand Block */}
             <View style={styles.brandBlock}>
-              <View style={styles.logoTile}>
-                <MaterialCommunityIcons name="finance" size={26} color="#FFFFFF" />
-              </View>
-              <Text style={styles.brandTitle}>SirGRAMS</Text>
-              <Text style={styles.brandSubtitle}>Geospatial Risk Assessment System</Text>
+              <SirgramsLogoBadge size="lg" />
+              <Text style={[styles.brandTitle, { color: colors.text }]}>SirGRAMS</Text>
+              <Text style={[styles.brandSubtitle, { color: colors.textMuted }]}>
+                Geospatial Risk Assessment System
+              </Text>
             </View>
 
             {/* Form */}
@@ -101,10 +115,16 @@ export default function LoginScreen() {
             )}
 
             <Pressable
+              disabled={submitting}
               onPress={handleLogin}
               accessibilityRole="button"
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}>
-              <Text style={styles.primaryButtonText}>Log In</Text>
+              style={({ pressed }) => [
+                styles.primaryButton,
+                (pressed || submitting) && styles.buttonPressed,
+              ]}>
+              <Text style={styles.primaryButtonText}>
+                {submitting ? 'Signing In...' : 'Log In'}
+              </Text>
               <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
             </Pressable>
 

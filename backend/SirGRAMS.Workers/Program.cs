@@ -4,6 +4,7 @@ using SirGRAMS.Infrastructure.ExternalServices.Pagasa;
 using SirGRAMS.Infrastructure.ExternalServices.Phivolcs;
 using SirGRAMS.Workers;
 using SirGRAMS.Workers.Earthquake;
+using SirGRAMS.Workers.Flood;
 using SirGRAMS.Workers.Typhoon;
 using SirGRAMS.Workers.Volcano;
 
@@ -75,6 +76,7 @@ builder.Services.AddHostedService<Worker>();
 builder.Services.AddHostedService<EarthquakePollingWorker>();
 builder.Services.AddHostedService<VolcanoPollingWorker>();
 builder.Services.AddHostedService<TyphoonPollingWorker>();
+builder.Services.AddHostedService<FloodPollingWorker>();
 
 var host = builder.Build();
 

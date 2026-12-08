@@ -3,6 +3,8 @@ import { StyleSheet, Text, View, Pressable, Platform } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
+import { useAppTheme } from '@/context/ThemeContext';
+
 export type SirgramsTab = 'map' | 'dashboard' | 'alerts';
 
 interface SirgramsBottomNavProps {
@@ -11,6 +13,7 @@ interface SirgramsBottomNavProps {
 
 export function SirgramsBottomNav({ activeTab }: SirgramsBottomNavProps) {
   const router = useRouter();
+  const { colors } = useAppTheme();
 
   const handleTabPress = (tab: SirgramsTab) => {
     if (tab === activeTab) return;
@@ -24,19 +27,23 @@ export function SirgramsBottomNav({ activeTab }: SirgramsBottomNavProps) {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.navBg, borderTopColor: colors.border },
+      ]}>
       <Pressable
         style={styles.tabItem}
         onPress={() => handleTabPress('map')}>
         <Ionicons
           name={activeTab === 'map' ? 'map' : 'map-outline'}
           size={22}
-          color={activeTab === 'map' ? '#0F172A' : '#94A3B8'}
+          color={activeTab === 'map' ? colors.text : colors.textMuted}
         />
         <Text
           style={[
             styles.tabLabel,
-            activeTab === 'map' ? styles.activeLabel : styles.inactiveLabel,
+            activeTab === 'map' ? [styles.activeLabel, { color: colors.text }] : styles.inactiveLabel,
           ]}>
           Map
         </Text>
@@ -48,12 +55,14 @@ export function SirgramsBottomNav({ activeTab }: SirgramsBottomNavProps) {
         <MaterialCommunityIcons
           name={activeTab === 'dashboard' ? 'view-dashboard' : 'view-dashboard-outline'}
           size={22}
-          color={activeTab === 'dashboard' ? '#0F172A' : '#94A3B8'}
+          color={activeTab === 'dashboard' ? colors.text : colors.textMuted}
         />
         <Text
           style={[
             styles.tabLabel,
-            activeTab === 'dashboard' ? styles.activeLabel : styles.inactiveLabel,
+            activeTab === 'dashboard'
+              ? [styles.activeLabel, { color: colors.text }]
+              : styles.inactiveLabel,
           ]}>
           Dashboard
         </Text>
@@ -66,14 +75,16 @@ export function SirgramsBottomNav({ activeTab }: SirgramsBottomNavProps) {
           <Ionicons
             name={activeTab === 'alerts' ? 'warning' : 'warning-outline'}
             size={22}
-            color={activeTab === 'alerts' ? '#0F172A' : '#94A3B8'}
+            color={activeTab === 'alerts' ? colors.text : colors.textMuted}
           />
           <View style={styles.alertDot} />
         </View>
         <Text
           style={[
             styles.tabLabel,
-            activeTab === 'alerts' ? styles.activeLabel : styles.inactiveLabel,
+            activeTab === 'alerts'
+              ? [styles.activeLabel, { color: colors.text }]
+              : styles.inactiveLabel,
           ]}>
           Alerts
         </Text>

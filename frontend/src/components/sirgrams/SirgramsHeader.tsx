@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SirgramsSidebar } from './SirGramsSidebar';
+import { NotificationDropdownModal } from './NotificationDropdownModal';
+import { SirgramsLogoBadge } from './SirgramsLogoBadge';
+import { useAppTheme } from '@/context/ThemeContext';
 
 interface SirgramsHeaderProps {
   onMenuPress?: () => void;
@@ -17,38 +20,52 @@ export function SirgramsHeader({
   unreadCount = 3,
 }: SirgramsHeaderProps) {
   const [sidebarVisible, setSidebarVisible] = useState(false);
+  const [notifDropdownVisible, setNotifDropdownVisible] = useState(false);
+  const [liveUnreadCount, setLiveUnreadCount] = useState(unreadCount);
+  const { colors, isDark } = useAppTheme();
 
   const handleOpenMenu = () => {
     setSidebarVisible(true);
     onMenuPress?.();
   };
 
+  const handleBellPress = () => {
+    setNotifDropdownVisible((prev) => !prev);
+    onNotificationPress?.();
+  };
+
+  const showDot = hasUnreadNotifications || liveUnreadCount > 0;
+
   return (
     <>
-      <View style={styles.header}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: colors.headerBg, borderBottomColor: colors.borderSubtle },
+        ]}>
         {/* Left Hamburger Menu Button */}
         <Pressable
           onPress={handleOpenMenu}
           hitSlop={10}
           style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
-          <Ionicons name="menu" size={24} color="#0F172A" />
+          <Ionicons name="menu" size={24} color={colors.icon} />
         </Pressable>
 
         {/* Center Brand Identity */}
         <View style={styles.brandCenter}>
-          <View style={styles.logoBadge}>
-            <MaterialCommunityIcons name="radar" size={16} color="#FFFFFF" />
-          </View>
-          <Text style={styles.brandText}>SirGRAMS</Text>
+          <SirgramsLogoBadge size="sm" />
+          <Text style={[styles.brandText, { color: colors.text }]}>SirGRAMS</Text>
         </View>
 
-        {/* Right Notification Bell */}
+        {/* Right Notification Bell (opens floating drop modal) */}
         <Pressable
-          onPress={onNotificationPress}
+          onPress={handleBellPress}
           hitSlop={10}
           style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}>
-          <Ionicons name="notifications-outline" size={22} color="#0F172A" />
-          {hasUnreadNotifications && <View style={styles.unreadDot} />}
+          <Ionicons name="notifications-outline" size={22} color={colors.icon} />
+          {showDot && (
+            <View style={[styles.unreadDot, { borderColor: colors.headerBg }]} />
+          )}
         </Pressable>
       </View>
 
@@ -56,7 +73,14 @@ export function SirgramsHeader({
       <SirgramsSidebar
         visible={sidebarVisible}
         onClose={() => setSidebarVisible(false)}
-        unreadCount={hasUnreadNotifications ? unreadCount : 0}
+        unreadCount={showDot ? liveUnreadCount : 0}
+      />
+
+      {/* Top-Right Floating Notification Drop Modal (Latest 3-4) */}
+      <NotificationDropdownModal
+        visible={notifDropdownVisible}
+        onClose={() => setNotifDropdownVisible(false)}
+        onUnreadCountChange={setLiveUnreadCount}
       />
     </>
   );

@@ -17,7 +17,14 @@ import {
   MaterialCommunityIcons,
   Feather,
 } from '@expo/vector-icons';
-import { useRouter, usePathname } from 'expo-router';
+import { useRouter } from 'expo-router';
+
+import { useAppTheme } from '@/context/ThemeContext';
+import { useAuth } from '@/context/AuthContext';
+import { GoBagModal } from './GoBagModal';
+import { SirgramsLogoBadge } from './SirgramsLogoBadge';
+import { SURVIVAL_KIT_ITEMS } from '@/app/go-bag';
+import { fetchMyGoBag } from '@/services/sirgramsApi';
 
 const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.84, 330);
 
@@ -84,22 +91,13 @@ const EMERGENCY_HOTLINES = [
   { agency: 'PHIVOLCS Seismic Desk', number: '(02) 8426-1468', desc: 'Earthquake & Volcano Bulletins' },
 ];
 
-const INITIAL_GO_BAG = [
-  { id: 'water', label: 'Drinking Water (3L / person)', checked: true },
-  { id: 'meds', label: 'First Aid Kit & Maintenance Meds', checked: true },
-  { id: 'light', label: 'Flashlight, Whistle & Extra Batteries', checked: true },
-  { id: 'power', label: 'Fully Charged Power Bank & Cables', checked: false },
-  { id: 'docs', label: 'Waterproof Pouch (IDs & Cash)', checked: false },
-  { id: 'food', label: 'Ready-to-Eat Non-Perishable Food', checked: false },
-];
-
 export function SirgramsSidebar({
   visible,
   onClose,
-  unreadCount = 3,
 }: SirgramsSidebarProps) {
   const router = useRouter();
-  const pathname = usePathname();
+  const { mode, isDark, setMode, colors } = useAppTheme();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -107,8 +105,18 @@ export function SirgramsSidebar({
   const [selectedRegion, setSelectedRegion] = useState<RegionOption>(MONITORED_REGIONS[0]);
   const [regionPickerOpen, setRegionPickerOpen] = useState(false);
   const [hotlinesOpen, setHotlinesOpen] = useState(false);
-  const [goBagOpen, setGoBagOpen] = useState(false);
-  const [goBagItems, setGoBagItems] = useState(INITIAL_GO_BAG);
+  const [goBagModalVisible, setGoBagModalVisible] = useState(false);
+  const [packedCount, setPackedCount] = useState<number>(0);
+
+  useEffect(() => {
+    if (!visible || !isAuthenticated) {
+      if (!isAuthenticated) setPackedCount(0);
+      return;
+    }
+    fetchMyGoBag()
+      .then((res) => setPackedCount(res.checkedItemIds.length))
+      .catch(() => {});
+  }, [visible, isAuthenticated]);
 
   // Notification & Telemetry Preferences
   const [criticalAlerts, setCriticalAlerts] = useState(true);
@@ -153,7 +161,7 @@ export function SirgramsSidebar({
   };
 
   const navigateTo = (
-    route: '/' | '/map' | '/alerts' | '/notifications',
+    route: '/' | '/map' | '/alerts' | '/notifications' | '/go-bag' | '/login' | '/register',
     hazard?: 'Typhoons' | 'Rainfall' | 'Floods' | 'Earthquakes'
   ) => {
     handleClose();
@@ -171,15 +179,8 @@ export function SirgramsSidebar({
     Linking.openURL(`tel:${sanitized}`).catch(() => {});
   };
 
-  const toggleGoBagItem = (id: string) => {
-    setGoBagItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
-    );
-  };
-
-  const checkedCount = goBagItems.filter((item) => item.checked).length;
-
   return (
+    <>
     <Modal
       visible={visible}
       transparent
@@ -195,22 +196,33 @@ export function SirgramsSidebar({
         <Animated.View
           style={[
             styles.drawerContainer,
-            { width: DRAWER_WIDTH, transform: [{ translateX: slideAnim }] },
+            {
+              width: DRAWER_WIDTH,
+              backgroundColor: colors.surface,
+              transform: [{ translateX: slideAnim }],
+            },
           ]}>
           <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
             {/* Brand Header */}
-            <View style={styles.drawerHeader}>
+            <View
+              style={[
+                styles.drawerHeader,
+                { borderBottomColor: colors.borderSubtle, backgroundColor: colors.surface },
+              ]}>
               <View style={styles.brandRow}>
-                <View style={styles.brandIconBox}>
-                  <MaterialCommunityIcons name="radar" size={20} color="#FFFFFF" />
-                </View>
+                <SirgramsLogoBadge size="md" />
                 <View>
-                  <Text style={styles.brandTitle}>SirGRAMS</Text>
-                  <Text style={styles.brandSubtitle}>PH Hazard & Risk Monitor</Text>
+                  <Text style={[styles.brandTitle, { color: colors.text }]}>SirGRAMS</Text>
+                  <Text style={[styles.brandSubtitle, { color: colors.textMuted }]}>
+                    PH Hazard & Risk Monitor
+                  </Text>
                 </View>
               </View>
-              <Pressable onPress={handleClose} hitSlop={10} style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color="#475569" />
+              <Pressable
+                onPress={handleClose}
+                hitSlop={10}
+                style={[styles.closeBtn, { backgroundColor: colors.surfaceMuted }]}>
+                <Ionicons name="close" size={20} color={colors.icon} />
               </Pressable>
             </View>
 
@@ -226,24 +238,102 @@ export function SirgramsSidebar({
               style={styles.scrollBody}
               contentContainerStyle={styles.scrollContent}
               showsVerticalScrollIndicator={false}>
+              {/* 0. Account & Role Status (Guest vs Registered) */}
+              <View style={styles.sectionBlock}>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>ACCOUNT</Text>
+                {isAuthenticated && user ? (
+                  <View
+                    style={[
+                      styles.accountCard,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}>
+                    <View style={styles.accountRow}>
+                      <View style={styles.avatarCircle}>
+                        <Text style={styles.avatarText}>
+                          {user.fullName.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.accountName, { color: colors.text }]} numberOfLines={1}>
+                          {user.fullName}
+                        </Text>
+                        <Text style={[styles.accountEmail, { color: colors.textMuted }]} numberOfLines={1}>
+                          {user.email}
+                        </Text>
+                      </View>
+                      <View style={styles.rolePillRegistered}>
+                        <Text style={styles.rolePillRegisteredText}>
+                          {user.role.toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
+                    <Pressable
+                      onPress={() => {
+                        logout();
+                        setGoBagModalVisible(false);
+                      }}
+                      style={[
+                        styles.logoutBtn,
+                        { borderColor: colors.border, backgroundColor: colors.surface },
+                      ]}>
+                      <Ionicons name="log-out-outline" size={15} color="#DC2626" />
+                      <Text style={styles.logoutBtnText}>Log Out</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.accountCard,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}>
+                    <View style={styles.guestTop}>
+                      <Ionicons name="person-outline" size={16} color={colors.textMuted} />
+                      <Text style={[styles.guestLabel, { color: colors.textSecondary }]}>
+                        Browsing as Guest
+                      </Text>
+                    </View>
+                    <View style={styles.authBtnRow}>
+                      <Pressable
+                        onPress={() => navigateTo('/login')}
+                        style={styles.authBtnPrimary}>
+                        <Text style={styles.authBtnPrimaryText}>Log In</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => navigateTo('/register')}
+                        style={[
+                          styles.authBtnSecondary,
+                          { borderColor: colors.border, backgroundColor: colors.surface },
+                        ]}>
+                        <Text style={[styles.authBtnSecondaryText, { color: colors.text }]}>
+                          Register
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </View>
+
               {/* 1. Monitored Area Selector */}
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>MONITORED LOCATION</Text>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>MONITORED LOCATION</Text>
                 <Pressable
-                  style={styles.regionCard}
+                  style={[
+                    styles.regionCard,
+                    { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                  ]}
                   onPress={() => setRegionPickerOpen((prev) => !prev)}>
                   <View style={styles.regionTopRow}>
                     <View style={styles.regionTitleGroup}>
                       <Ionicons name="location" size={16} color="#2563EB" />
-                      <Text style={styles.regionName}>{selectedRegion.name}</Text>
+                      <Text style={[styles.regionName, { color: colors.text }]}>{selectedRegion.name}</Text>
                     </View>
                     <Ionicons
                       name={regionPickerOpen ? 'chevron-up' : 'chevron-down'}
                       size={16}
-                      color="#64748B"
+                      color={colors.textMuted}
                     />
                   </View>
-                  <Text style={styles.regionSublabel}>{selectedRegion.sublabel}</Text>
+                  <Text style={[styles.regionSublabel, { color: colors.textMuted }]}>{selectedRegion.sublabel}</Text>
                   <View style={styles.regionFooterRow}>
                     <View
                       style={[
@@ -258,12 +348,16 @@ export function SirgramsSidebar({
                         {selectedRegion.status}
                       </Text>
                     </View>
-                    <Text style={styles.regionTempText}>{selectedRegion.temp}</Text>
+                    <Text style={[styles.regionTempText, { color: colors.text }]}>{selectedRegion.temp}</Text>
                   </View>
                 </Pressable>
 
                 {regionPickerOpen && (
-                  <View style={styles.regionDropdown}>
+                  <View
+                    style={[
+                      styles.regionDropdown,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}>
                     {MONITORED_REGIONS.map((reg) => {
                       const active = reg.id === selectedRegion.id;
                       return (
@@ -275,20 +369,22 @@ export function SirgramsSidebar({
                           }}
                           style={[
                             styles.regionOptionRow,
-                            active && styles.regionOptionRowActive,
+                            { borderBottomColor: colors.borderSubtle },
+                            active && (isDark ? { backgroundColor: '#1E3A5F' } : styles.regionOptionRowActive),
                           ]}>
                           <View>
                             <Text
                               style={[
                                 styles.regionOptionName,
-                                active && { color: '#2563EB', fontWeight: '700' },
+                                { color: colors.text },
+                                active && { color: '#4A9EFF', fontWeight: '700' },
                               ]}>
                               {reg.name}
                             </Text>
-                            <Text style={styles.regionOptionSub}>{reg.status}</Text>
+                            <Text style={[styles.regionOptionSub, { color: colors.textMuted }]}>{reg.status}</Text>
                           </View>
                           {active && (
-                            <Ionicons name="checkmark" size={16} color="#2563EB" />
+                            <Ionicons name="checkmark" size={16} color="#4A9EFF" />
                           )}
                         </Pressable>
                       );
@@ -297,159 +393,94 @@ export function SirgramsSidebar({
                 )}
               </View>
 
-              {/* 2. Primary Navigation */}
+              {/* 2. Quick Hazard Radar Layers */}
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>NAVIGATION</Text>
-
-                <Pressable
-                  style={[styles.navItem, pathname === '/' && styles.navItemActive]}
-                  onPress={() => navigateTo('/')}>
-                  <Ionicons
-                    name="grid-outline"
-                    size={19}
-                    color={pathname === '/' ? '#2563EB' : '#334155'}
-                  />
-                  <Text
-                    style={[
-                      styles.navItemText,
-                      pathname === '/' && styles.navItemTextActive,
-                    ]}>
-                    Overview Dashboard
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[styles.navItem, pathname === '/map' && styles.navItemActive]}
-                  onPress={() => navigateTo('/map')}>
-                  <Ionicons
-                    name="map-outline"
-                    size={19}
-                    color={pathname === '/map' ? '#2563EB' : '#334155'}
-                  />
-                  <Text
-                    style={[
-                      styles.navItemText,
-                      pathname === '/map' && styles.navItemTextActive,
-                    ]}>
-                    Live Hazard & Wind Map
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  style={[styles.navItem, pathname === '/alerts' && styles.navItemActive]}
-                  onPress={() => navigateTo('/alerts')}>
-                  <Ionicons
-                    name="warning-outline"
-                    size={19}
-                    color={pathname === '/alerts' ? '#2563EB' : '#334155'}
-                  />
-                  <Text
-                    style={[
-                      styles.navItemText,
-                      pathname === '/alerts' && styles.navItemTextActive,
-                    ]}>
-                    Active Bulletins
-                  </Text>
-                  <View style={styles.countBadgeRed}>
-                    <Text style={styles.countBadgeText}>6</Text>
-                  </View>
-                </Pressable>
-
-                <Pressable
-                  style={[
-                    styles.navItem,
-                    pathname === '/notifications' && styles.navItemActive,
-                  ]}
-                  onPress={() => navigateTo('/notifications')}>
-                  <Ionicons
-                    name="notifications-outline"
-                    size={19}
-                    color={pathname === '/notifications' ? '#2563EB' : '#334155'}
-                  />
-                  <Text
-                    style={[
-                      styles.navItemText,
-                      pathname === '/notifications' && styles.navItemTextActive,
-                    ]}>
-                    Notifications
-                  </Text>
-                  {unreadCount > 0 && (
-                    <View style={styles.countBadgeBlue}>
-                      <Text style={styles.countBadgeText}>{unreadCount}</Text>
-                    </View>
-                  )}
-                </Pressable>
-              </View>
-
-              {/* 3. Quick Hazard Radar Layers */}
-              <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>RADAR LAYERS (QUICK JUMP)</Text>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>RADAR LAYERS (QUICK JUMP)</Text>
                 <View style={styles.hazardGrid}>
                   <Pressable
-                    style={styles.hazardChip}
+                    style={[
+                      styles.hazardChip,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}
                     onPress={() => navigateTo('/map', 'Typhoons')}>
                     <MaterialCommunityIcons
                       name="weather-hurricane"
                       size={16}
                       color="#EA580C"
                     />
-                    <Text style={styles.hazardChipText}>Typhoons</Text>
+                    <Text style={[styles.hazardChipText, { color: colors.text }]}>Typhoons</Text>
                   </Pressable>
 
                   <Pressable
-                    style={styles.hazardChip}
+                    style={[
+                      styles.hazardChip,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}
                     onPress={() => navigateTo('/map', 'Rainfall')}>
                     <Ionicons name="rainy-outline" size={16} color="#0284C7" />
-                    <Text style={styles.hazardChipText}>Rainfall</Text>
+                    <Text style={[styles.hazardChipText, { color: colors.text }]}>Rainfall</Text>
                   </Pressable>
 
                   <Pressable
-                    style={styles.hazardChip}
+                    style={[
+                      styles.hazardChip,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}
                     onPress={() => navigateTo('/map', 'Floods')}>
                     <Ionicons name="water-outline" size={16} color="#D97706" />
-                    <Text style={styles.hazardChipText}>Floods</Text>
+                    <Text style={[styles.hazardChipText, { color: colors.text }]}>Floods</Text>
                   </Pressable>
 
                   <Pressable
-                    style={styles.hazardChip}
+                    style={[
+                      styles.hazardChip,
+                      { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                    ]}
                     onPress={() => navigateTo('/map', 'Earthquakes')}>
                     <Ionicons name="pulse-outline" size={16} color="#DC2626" />
-                    <Text style={styles.hazardChipText}>Earthquakes</Text>
+                    <Text style={[styles.hazardChipText, { color: colors.text }]}>Earthquakes</Text>
                   </Pressable>
                 </View>
               </View>
 
               {/* 4. Emergency & Preparedness Tools */}
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>EMERGENCY & PREPAREDNESS</Text>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>EMERGENCY & PREPAREDNESS</Text>
 
                 {/* Expandable PH Hotlines */}
                 <Pressable
-                  style={styles.accordionHeader}
+                  style={[
+                    styles.accordionHeader,
+                    { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                  ]}
                   onPress={() => setHotlinesOpen((prev) => !prev)}>
                   <View style={styles.accordionLeft}>
-                    <View style={[styles.toolIconBox, { backgroundColor: '#FEE2E2' }]}>
-                      <Ionicons name="call" size={15} color="#DC2626" />
+                    <View style={[styles.toolIconBox, { backgroundColor: isDark ? '#3B181C' : '#FEE2E2' }]}>
+                      <Ionicons name="call" size={15} color="#EF4444" />
                     </View>
-                    <Text style={styles.accordionTitle}>PH Emergency Hotlines</Text>
+                    <Text style={[styles.accordionTitle, { color: colors.text }]}>PH Emergency Hotlines</Text>
                   </View>
                   <Ionicons
                     name={hotlinesOpen ? 'chevron-up' : 'chevron-down'}
                     size={16}
-                    color="#64748B"
+                    color={colors.textMuted}
                   />
                 </Pressable>
 
                 {hotlinesOpen && (
-                  <View style={styles.accordionBody}>
+                  <View
+                    style={[
+                      styles.accordionBody,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}>
                     {EMERGENCY_HOTLINES.map((item) => (
                       <Pressable
                         key={item.agency}
-                        style={styles.hotlineRow}
+                        style={[styles.hotlineRow, { borderBottomColor: colors.borderSubtle }]}
                         onPress={() => handleCallNumber(item.number)}>
                         <View style={styles.hotlineInfo}>
-                          <Text style={styles.hotlineAgency}>{item.agency}</Text>
-                          <Text style={styles.hotlineDesc}>{item.desc}</Text>
+                          <Text style={[styles.hotlineAgency, { color: colors.text }]}>{item.agency}</Text>
+                          <Text style={[styles.hotlineDesc, { color: colors.textMuted }]}>{item.desc}</Text>
                         </View>
                         <View style={styles.callPill}>
                           <Feather name="phone-call" size={11} color="#FFFFFF" />
@@ -460,102 +491,160 @@ export function SirgramsSidebar({
                   </View>
                 )}
 
-                {/* Expandable Emergency Go-Bag Checklist */}
+                {/* Go-Health Bag Checklist (RBAC: Locked for Guests, Unlocked for Registered Users) */}
                 <Pressable
-                  style={styles.accordionHeader}
-                  onPress={() => setGoBagOpen((prev) => !prev)}>
+                  style={[
+                    styles.accordionHeader,
+                    { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                  ]}
+                  onPress={() => {
+                    if (!isAuthenticated) {
+                      navigateTo('/login');
+                      return;
+                    }
+                    handleClose();
+                    setTimeout(() => setGoBagModalVisible(true), 220);
+                  }}>
                   <View style={styles.accordionLeft}>
-                    <View style={[styles.toolIconBox, { backgroundColor: '#DCFCE7' }]}>
-                      <Ionicons name="medkit" size={15} color="#16A34A" />
+                    <View
+                      style={[
+                        styles.toolIconBox,
+                        {
+                          backgroundColor: isAuthenticated
+                            ? isDark
+                              ? '#143322'
+                              : '#DCFCE7'
+                            : isDark
+                              ? '#1E293B'
+                              : '#F1F5F9',
+                        },
+                      ]}>
+                      {isAuthenticated ? (
+                        <MaterialCommunityIcons name="medical-bag" size={15} color="#22C55E" />
+                      ) : (
+                        <Ionicons name="lock-closed" size={14} color={colors.textMuted} />
+                      )}
                     </View>
-                    <Text style={styles.accordionTitle}>Go-Bag Checklist</Text>
+                    <Text style={[styles.accordionTitle, { color: colors.text }]}>
+                      Go-Health Bag Checklist
+                    </Text>
                   </View>
                   <View style={styles.accordionRight}>
-                    <Text style={styles.progressTag}>
-                      {checkedCount}/{goBagItems.length}
+                    <Text style={[styles.progressTag, { color: colors.textMuted }]}>
+                      {isAuthenticated
+                        ? `${packedCount}/${SURVIVAL_KIT_ITEMS.length}`
+                        : 'LOGIN'}
                     </Text>
-                    <Ionicons
-                      name={goBagOpen ? 'chevron-up' : 'chevron-down'}
-                      size={16}
-                      color="#64748B"
-                    />
+                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                   </View>
                 </Pressable>
-
-                {goBagOpen && (
-                  <View style={styles.accordionBody}>
-                    {goBagItems.map((item) => (
-                      <Pressable
-                        key={item.id}
-                        style={styles.checkRow}
-                        onPress={() => toggleGoBagItem(item.id)}>
-                        <Ionicons
-                          name={item.checked ? 'checkbox' : 'square-outline'}
-                          size={18}
-                          color={item.checked ? '#16A34A' : '#94A3B8'}
-                        />
-                        <Text
-                          style={[
-                            styles.checkLabel,
-                            item.checked && styles.checkLabelDone,
-                          ]}>
-                          {item.label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
               </View>
 
-              {/* 5. Alert Preferences */}
+              {/* 4. Appearance (Light / Dark Mode) */}
               <View style={styles.sectionBlock}>
-                <Text style={styles.sectionLabel}>ALERT PREFERENCES</Text>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>APPEARANCE</Text>
+                <View
+                  style={[
+                    styles.themeSegment,
+                    { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                  ]}>
+                  <Pressable
+                    onPress={() => setMode('light')}
+                    style={[
+                      styles.themeOption,
+                      mode === 'light' && styles.themeOptionActiveLight,
+                    ]}>
+                    <Ionicons
+                      name="sunny-outline"
+                      size={16}
+                      color={mode === 'light' ? '#0F172A' : colors.textMuted}
+                    />
+                    <Text
+                      style={[
+                        styles.themeOptionText,
+                        { color: mode === 'light' ? '#0F172A' : colors.textMuted },
+                      ]}>
+                      Light Mode
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => setMode('dark')}
+                    style={[
+                      styles.themeOption,
+                      mode === 'dark' && styles.themeOptionActiveDark,
+                    ]}>
+                    <Ionicons
+                      name="moon-outline"
+                      size={16}
+                      color={mode === 'dark' ? '#FFFFFF' : colors.textMuted}
+                    />
+                    <Text
+                      style={[
+                        styles.themeOptionText,
+                        { color: mode === 'dark' ? '#FFFFFF' : colors.textMuted },
+                      ]}>
+                      Dark Mode
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {/* 6. Alert Preferences */}
+              <View style={styles.sectionBlock}>
+                <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>ALERT PREFERENCES</Text>
 
                 <View style={styles.toggleRow}>
                   <View style={styles.toggleTextCol}>
-                    <Text style={styles.toggleTitle}>Critical Evacuation Alerts</Text>
-                    <Text style={styles.toggleSub}>TCWS #2+ & Red Flood Warnings</Text>
+                    <Text style={[styles.toggleTitle, { color: colors.text }]}>Critical Evacuation Alerts</Text>
+                    <Text style={[styles.toggleSub, { color: colors.textMuted }]}>TCWS #2+ & Red Flood Warnings</Text>
                   </View>
                   <Switch
                     value={criticalAlerts}
                     onValueChange={setCriticalAlerts}
-                    trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-                    thumbColor={criticalAlerts ? '#2563EB' : '#F8FAFC'}
+                    trackColor={{ false: colors.border, true: '#2563EB' }}
+                    thumbColor={criticalAlerts ? '#FFFFFF' : colors.surfaceMuted}
                   />
                 </View>
 
                 <View style={styles.toggleRow}>
                   <View style={styles.toggleTextCol}>
-                    <Text style={styles.toggleTitle}>Thunderstorm Advisories</Text>
-                    <Text style={styles.toggleSub}>PAGASA Yellow / Orange / Red</Text>
+                    <Text style={[styles.toggleTitle, { color: colors.text }]}>Thunderstorm Advisories</Text>
+                    <Text style={[styles.toggleSub, { color: colors.textMuted }]}>PAGASA Yellow / Orange / Red</Text>
                   </View>
                   <Switch
                     value={thunderstormAlerts}
                     onValueChange={setThunderstormAlerts}
-                    trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-                    thumbColor={thunderstormAlerts ? '#2563EB' : '#F8FAFC'}
+                    trackColor={{ false: colors.border, true: '#2563EB' }}
+                    thumbColor={thunderstormAlerts ? '#FFFFFF' : colors.surfaceMuted}
                   />
                 </View>
 
                 <View style={styles.toggleRow}>
                   <View style={styles.toggleTextCol}>
-                    <Text style={styles.toggleTitle}>Seismic Bulletins (M 5.0+)</Text>
-                    <Text style={styles.toggleSub}>PHIVOLCS Earthquake Feed</Text>
+                    <Text style={[styles.toggleTitle, { color: colors.text }]}>Seismic Bulletins (M 5.0+)</Text>
+                    <Text style={[styles.toggleSub, { color: colors.textMuted }]}>PHIVOLCS Earthquake Feed</Text>
                   </View>
                   <Switch
                     value={seismicAlerts}
                     onValueChange={setSeismicAlerts}
-                    trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
-                    thumbColor={seismicAlerts ? '#2563EB' : '#F8FAFC'}
+                    trackColor={{ false: colors.border, true: '#2563EB' }}
+                    thumbColor={seismicAlerts ? '#FFFFFF' : colors.surfaceMuted}
                   />
                 </View>
               </View>
             </ScrollView>
 
             {/* Footer */}
-            <View style={styles.drawerFooter}>
-              <Text style={styles.footerVersion}>SirGRAMS v1.0 • Build 2026.11</Text>
-              <Text style={styles.footerDisclaimer}>
+            <View
+              style={[
+                styles.drawerFooter,
+                { backgroundColor: colors.surfaceMuted, borderTopColor: colors.border },
+              ]}>
+              <Text style={[styles.footerVersion, { color: colors.textSecondary }]}>
+                SirGRAMS v1.0 • Build 2026.11
+              </Text>
+              <Text style={[styles.footerDisclaimer, { color: colors.textMuted }]}>
                 Data synced with PAGASA & PHIVOLCS
               </Text>
             </View>
@@ -563,6 +652,13 @@ export function SirgramsSidebar({
         </Animated.View>
       </View>
     </Modal>
+
+    <GoBagModal
+      visible={goBagModalVisible}
+      onClose={() => setGoBagModalVisible(false)}
+      onCountChange={setPackedCount}
+    />
+    </>
   );
 }
 
@@ -572,7 +668,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     backgroundColor: 'rgba(15, 23, 42, 0.5)',
   },
   drawerContainer: {
@@ -935,5 +1035,128 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#94A3B8',
     marginTop: 1,
+  },
+  themeSegment: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 4,
+    gap: 6,
+  },
+  themeOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 7,
+  },
+  themeOptionActiveLight: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  themeOptionActiveDark: {
+    backgroundColor: '#2563EB',
+  },
+  themeOptionText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  accountCard: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    gap: 10,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  avatarCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  accountName: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  accountEmail: {
+    fontSize: 11,
+  },
+  rolePillRegistered: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  rolePillRegisteredText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#15803D',
+  },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 8,
+  },
+  logoutBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  guestTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  guestLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  authBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  authBtnPrimary: {
+    flex: 1,
+    backgroundColor: '#2563EB',
+    borderRadius: 8,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  authBtnPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  authBtnSecondary: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  authBtnSecondaryText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });
