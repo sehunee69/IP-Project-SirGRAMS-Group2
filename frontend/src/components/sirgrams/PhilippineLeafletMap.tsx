@@ -39,6 +39,7 @@ export interface PhilippineLeafletMapProps {
   rainfallPoints?: OpenWeatherRainfallPoint[];
   bottomOffset?: number;
   focusTarget?: MapFocusTarget | null;
+  compact?: boolean;
 }
 
 type BasemapKey = "osm" | "dark" | "satellite";
@@ -201,15 +202,91 @@ function buildLeafletHtml(
               .addTo(overlayGroup);
           });
         } else if (layer === 'typhoon') {
+          const bearingMap = {
+            N: 0, NORTH: 0, NNE: 22.5, NORTHNORTHEAST: 22.5, NE: 45, NORTHEAST: 45,
+            ENE: 67.5, EASTNORTHEAST: 67.5, E: 90, EAST: 90, ESE: 112.5, EASTSOUTHEAST: 112.5,
+            SE: 135, SOUTHEAST: 135, SSE: 157.5, SOUTHSOUTHEAST: 157.5, S: 180, SOUTH: 180,
+            SSW: 202.5, SOUTHSOUTHWEST: 202.5, SW: 225, SOUTHWEST: 225, WSW: 247.5, WESTSOUTHWEST: 247.5,
+            W: 270, WEST: 270, WNW: 292.5, WESTNORTHWEST: 292.5, NW: 315, NORTHWEST: 315,
+            NNW: 337.5, NORTHNORTHWEST: 337.5
+          };
+          const fmtTime = (iso, hrs) => {
+            const b = new Date(iso);
+            const dt = isNaN(b.getTime()) ? new Date(Date.now() + hrs * 3600000) : new Date(b.getTime() + hrs * 3600000);
+            return dt.toLocaleString('en-PH', { hour: 'numeric', hour12: true, day: 'numeric', month: 'short' });
+          };
+
           (payload.typhoons || []).forEach((t) => {
-            L.circleMarker([t.latitude, t.longitude], {
-              radius: 12,
-              color: '#FFFFFF',
-              weight: 2,
-              fillColor: '#DC2626',
-              fillOpacity: 0.85,
-            })
-              .bindPopup('<b>Typhoon ' + t.name + '</b><br/>Winds: ' + Math.round(t.maximumSustainedWindKph) + ' km/h<br/>Moving ' + t.movementDirection + ' at ' + Math.round(t.movementSpeedKph) + ' km/h')
+            L.circle([t.latitude, t.longitude], {
+              radius: 140000, color: '#EAB308', weight: 2, fillColor: '#FACC15', fillOpacity: 0.16,
+            }).addTo(overlayGroup);
+
+            L.circle([t.latitude, t.longitude], {
+              radius: 55000, color: '#DC2626', weight: 2, fillColor: '#EF4444', fillOpacity: 0.18,
+            }).addTo(overlayGroup);
+
+            const cleanDir = (t.movementDirection || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+            const bearingRad = ((bearingMap[cleanDir] !== undefined ? bearingMap[cleanDir] : 292.5) * Math.PI) / 180;
+            const speedKph = Math.max(8, t.movementSpeedKph || 15);
+            const forecastHours = [0, 12, 24, 36, 48, 72];
+            const trackPts = forecastHours.map((hrs) => {
+              const distKm = speedKph * hrs;
+              const dLat = (distKm * Math.cos(bearingRad)) / 111.0;
+              const cosLat = Math.max(0.25, Math.cos((t.latitude * Math.PI) / 180));
+              const dLng = (distKm * Math.sin(bearingRad)) / (111.0 * cosLat);
+              return { lat: t.latitude + dLat, lng: t.longitude + dLng, hrs, coneDeg: 0.22 + (hrs / 72) * 1.45 };
+            });
+
+            const perpRad = bearingRad + Math.PI / 2;
+            const leftEdge = [];
+            const rightEdge = [];
+            trackPts.forEach((p) => {
+              const cosLat = Math.max(0.25, Math.cos((p.lat * Math.PI) / 180));
+              const offLat = p.coneDeg * Math.cos(perpRad);
+              const offLng = (p.coneDeg * Math.sin(perpRad)) / cosLat;
+              leftEdge.push([p.lat + offLat, p.lng + offLng]);
+              rightEdge.unshift([p.lat - offLat, p.lng - offLng]);
+            });
+
+            L.polygon(leftEdge.concat(rightEdge), {
+              color: '#334155', weight: 1.5, fillColor: '#94A3B8', fillOpacity: 0.28,
+            }).addTo(overlayGroup);
+
+            L.polyline(trackPts.map((p) => [p.lat, p.lng]), {
+              color: '#0F172A', weight: 2.5,
+            }).addTo(overlayGroup);
+
+            const code = t.maximumSustainedWindKph >= 185 ? 'ST' : t.maximumSustainedWindKph >= 118 ? 'T' : t.maximumSustainedWindKph >= 62 ? 'S' : 'D';
+            const badgeTag = t.isSample ? 'DEMO' : 'LIVE';
+
+            trackPts.slice(1).forEach((p) => {
+              const nodeIcon = L.divIcon({
+                className: 'sirgrams-volcano-icon',
+                html: '<div style="width:20px;height:20px;border-radius:10px;background:#0F172A;border:2px solid #FFFFFF;color:#FFFFFF;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,0.4)">' + code + '</div>',
+                iconSize: [20, 20], iconAnchor: [10, 10],
+              });
+              const nm = L.marker([p.lat, p.lng], { icon: nodeIcon });
+              const lbl = fmtTime(t.observedAt, p.hrs);
+              if (p.hrs === 24 || p.hrs === 48 || p.hrs === 72) {
+                nm.bindTooltip('<span style="font-size:10px;font-weight:700;color:#0F172A">+' + p.hrs + 'h • ' + lbl + '</span>', {
+                  permanent: true, direction: 'right', offset: [10, 0]
+                });
+              }
+              nm.bindPopup('<b>Forecast +' + p.hrs + 'h (' + lbl + ')</b><br/>Est. Pos: ' + p.lat.toFixed(2) + '°N, ' + p.lng.toFixed(2) + '°E');
+              nm.addTo(overlayGroup);
+            });
+
+            const eyeIcon = L.divIcon({
+              className: 'sirgrams-volcano-icon',
+              html: '<div style="width:24px;height:24px;border-radius:12px;background:#DC2626;border:2.5px solid #FFFFFF;color:#FFFFFF;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(220,38,38,0.6)">' + code + '</div>',
+              iconSize: [24, 24], iconAnchor: [12, 12],
+            });
+            L.marker([t.latitude, t.longitude], { icon: eyeIcon })
+              .bindTooltip(
+                '<div style="font-weight:800;font-size:11px;color:#0F172A;line-height:1.25">Typhoon ' + t.name + ' <span style="color:#DC2626">[' + badgeTag + ']</span><br/><span style="font-weight:600;color:#475569">' + Math.round(t.maximumSustainedWindKph) + ' km/h • ' + t.movementDirection + ' ' + Math.round(t.movementSpeedKph) + ' km/h</span></div>',
+                { permanent: true, direction: 'bottom', offset: [0, 14] }
+              )
+              .bindPopup('<b>Typhoon ' + t.name + ' (' + badgeTag + ')</b><br/>Winds: ' + Math.round(t.maximumSustainedWindKph) + ' km/h (Gusts ' + Math.round(t.gustinessKph) + ' km/h)<br/>Moving ' + t.movementDirection + ' at ' + Math.round(t.movementSpeedKph) + ' km/h<br/>Coords: ' + t.latitude.toFixed(2) + '°N, ' + t.longitude.toFixed(2) + '°E')
               .addTo(overlayGroup);
           });
         } else if (layer === 'flood') {
@@ -275,6 +352,7 @@ export function PhilippineLeafletMap({
   rainfallPoints = [],
   bottomOffset = 0,
   focusTarget,
+  compact = false,
 }: PhilippineLeafletMapProps) {
   const { isDark } = useAppTheme();
   const webViewRef = useRef<WebView | null>(null);
@@ -363,6 +441,7 @@ export function PhilippineLeafletMap({
       />
 
       {/* Bottom-right floating controls matching web */}
+      {!compact && (
       <View
         style={[
           styles.basemapBar,
@@ -420,6 +499,7 @@ export function PhilippineLeafletMap({
           );
         })}
       </View>
+      )}
     </View>
   );
 }

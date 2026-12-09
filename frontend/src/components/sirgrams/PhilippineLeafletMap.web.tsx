@@ -173,6 +173,7 @@ export function PhilippineLeafletMap({
   rainfallPoints = [],
   bottomOffset = 0,
   focusTarget = null,
+  compact = false,
 }: PhilippineLeafletMapProps) {
   const { isDark, colors } = useAppTheme();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -388,26 +389,168 @@ export function PhilippineLeafletMap({
         marker.addTo(group);
       });
     } else if (activeLayer === "typhoon") {
-      typhoons.forEach((t) => {
-        const ring = L.circle([t.latitude, t.longitude], {
-          radius: 140000,
-          color: PANAHON_TOKENS.crit,
-          weight: 2,
-          fillColor: PANAHON_TOKENS.crit,
-          fillOpacity: 0.18,
-        });
-        ring.addTo(group);
+      const parseBearingDeg = (rawDir: string): number => {
+        const d = (rawDir || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
+        const map: Record<string, number> = {
+          N: 0, NORTH: 0,
+          NNE: 22.5, NORTHNORTHEAST: 22.5,
+          NE: 45, NORTHEAST: 45,
+          ENE: 67.5, EASTNORTHEAST: 67.5,
+          E: 90, EAST: 90,
+          ESE: 112.5, EASTSOUTHEAST: 112.5,
+          SE: 135, SOUTHEAST: 135,
+          SSE: 157.5, SOUTHSOUTHEAST: 157.5,
+          S: 180, SOUTH: 180,
+          SSW: 202.5, SOUTHSOUTHWEST: 202.5,
+          SW: 225, SOUTHWEST: 225,
+          WSW: 247.5, WESTSOUTHWEST: 247.5,
+          W: 270, WEST: 270,
+          WNW: 292.5, WESTNORTHWEST: 292.5,
+          NW: 315, NORTHWEST: 315,
+          NNW: 337.5, NORTHNORTHWEST: 337.5,
+        };
+        return map[d] ?? 292.5;
+      };
 
-        const eye = L.circleMarker([t.latitude, t.longitude], {
-          radius: 9,
-          color: "#FFFFFF",
-          weight: 2,
-          fillColor: PANAHON_TOKENS.crit,
-          fillOpacity: 1,
+      const getIntensityCode = (kph: number): string => {
+        if (kph >= 185) return "ST";
+        if (kph >= 118) return "T";
+        if (kph >= 62) return "S";
+        return "D";
+      };
+
+      const formatForecastLabel = (baseIso: string, addHours: number): string => {
+        const base = new Date(baseIso);
+        const dt = Number.isNaN(base.getTime())
+          ? new Date(Date.now() + addHours * 3600000)
+          : new Date(base.getTime() + addHours * 3600000);
+        return dt.toLocaleString("en-PH", {
+          hour: "numeric",
+          hour12: true,
+          day: "numeric",
+          month: "short",
         });
+      };
+
+      typhoons.forEach((t) => {
+        // Outer strong-wind radius (yellow, PAGASA style) + inner storm-force radius (red)
+        L.circle([t.latitude, t.longitude], {
+          radius: 140000,
+          color: "#EAB308",
+          weight: 2,
+          fillColor: "#FACC15",
+          fillOpacity: 0.16,
+        }).addTo(group);
+
+        L.circle([t.latitude, t.longitude], {
+          radius: 55000,
+          color: "#DC2626",
+          weight: 2,
+          fillColor: "#EF4444",
+          fillOpacity: 0.18,
+        }).addTo(group);
+
+        // Compute PAGASA-style 12h / 24h / 36h / 48h / 72h forecast points + cone of uncertainty
+        const bearingRad = (parseBearingDeg(t.movementDirection) * Math.PI) / 180;
+        const speedKph = Math.max(8, t.movementSpeedKph || 15);
+        const forecastHours = [0, 12, 24, 36, 48, 72];
+        const trackPts: { lat: number; lng: number; hrs: number; coneDeg: number }[] =
+          forecastHours.map((hrs) => {
+            const distKm = speedKph * hrs;
+            const dLat = (distKm * Math.cos(bearingRad)) / 111.0;
+            const cosLat = Math.max(0.25, Math.cos((t.latitude * Math.PI) / 180));
+            const dLng = (distKm * Math.sin(bearingRad)) / (111.0 * cosLat);
+            // Cone of uncertainty expands from 0.25° at 0h to ~1.65° at 72h
+            const coneDeg = 0.22 + (hrs / 72) * 1.45;
+            return {
+              lat: t.latitude + dLat,
+              lng: t.longitude + dLng,
+              hrs,
+              coneDeg,
+            };
+          });
+
+        // Build cone polygon (left edge forward, right edge backward)
+        const perpRad = bearingRad + Math.PI / 2;
+        const leftEdge: [number, number][] = [];
+        const rightEdge: [number, number][] = [];
+        trackPts.forEach((p) => {
+          const cosLat = Math.max(0.25, Math.cos((p.lat * Math.PI) / 180));
+          const offLat = p.coneDeg * Math.cos(perpRad);
+          const offLng = (p.coneDeg * Math.sin(perpRad)) / cosLat;
+          leftEdge.push([p.lat + offLat, p.lng + offLng]);
+          rightEdge.unshift([p.lat - offLat, p.lng - offLng]);
+        });
+
+        L.polygon([...leftEdge, ...rightEdge], {
+          color: "#334155",
+          weight: 1.5,
+          fillColor: "#94A3B8",
+          fillOpacity: 0.28,
+        }).addTo(group);
+
+        // Solid dark PAGASA forecast track line
+        L.polyline(
+          trackPts.map((p) => [p.lat, p.lng] as [number, number]),
+          {
+            color: "#0F172A",
+            weight: 2.5,
+          },
+        ).addTo(group);
+
+        const code = getIntensityCode(t.maximumSustainedWindKph);
+        const badgeTag = t.isSample ? "DEMO" : "LIVE";
+
+        // Forecast nodes along the track (+12h, +24h, +36h, +48h, +72h)
+        trackPts.slice(1).forEach((p) => {
+          const nodeIcon = L.divIcon({
+            className: "sirgrams-track-node",
+            html: `<div style="width:20px;height:20px;border-radius:10px;background:#0F172A;border:2px solid #FFFFFF;color:#FFFFFF;font-family:'Google Sans',system-ui,sans-serif;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,0.4)">${code}</div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10],
+          });
+          const nodeMarker = L.marker([p.lat, p.lng], { icon: nodeIcon });
+          const timeLbl = formatForecastLabel(t.observedAt, p.hrs);
+          if (p.hrs === 24 || p.hrs === 48 || p.hrs === 72) {
+            nodeMarker.bindTooltip(
+              `<span style="font-family:'Google Sans',system-ui,sans-serif;font-size:10px;font-weight:700;color:#0F172A">+${p.hrs}h • ${timeLbl}</span>`,
+              { permanent: true, direction: "right", offset: [10, 0] },
+            );
+          }
+          nodeMarker.bindPopup(
+            `<div style="font-family:'Google Sans',system-ui,sans-serif;min-width:170px">
+              <div style="font-weight:800;font-size:13px;color:#0F172A">Forecast +${p.hrs}h (${timeLbl})</div>
+              <div style="font-size:11px;color:#475569;margin-top:4px">
+                Projected Track of Typhoon ${t.name}<br/>
+                <b>Est. Pos:</b> ${p.lat.toFixed(2)}°N, ${p.lng.toFixed(2)}°E
+              </div>
+            </div>`,
+          );
+          nodeMarker.addTo(group);
+        });
+
+        // Current Storm Eye with PAGASA Intensity Badge
+        const eyeIcon = L.divIcon({
+          className: "sirgrams-typhoon-eye",
+          html: `<div style="width:24px;height:24px;border-radius:12px;background:#DC2626;border:2.5px solid #FFFFFF;color:#FFFFFF;font-family:'Google Sans',system-ui,sans-serif;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(220,38,38,0.6)">${code}</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+        });
+        const eye = L.marker([t.latitude, t.longitude], { icon: eyeIcon });
+        eye.bindTooltip(
+          `<div style="font-family:'Google Sans',system-ui,sans-serif;font-weight:800;font-size:11px;color:#0F172A;line-height:1.25">
+            Typhoon ${t.name} <span style="color:#DC2626">[${badgeTag}]</span><br/>
+            <span style="font-weight:600;color:#475569">${Math.round(t.maximumSustainedWindKph)} km/h • ${t.movementDirection} ${Math.round(t.movementSpeedKph)} km/h</span>
+          </div>`,
+          {
+            permanent: true,
+            direction: "bottom",
+            offset: [0, 14],
+          },
+        );
         eye.bindPopup(
-          `<div style="font-family:'Google Sans',system-ui,sans-serif;min-width:190px">
-            <div style="font-weight:800;font-size:14px;color:#0F172A">Typhoon ${t.name}</div>
+          `<div style="font-family:'Google Sans',system-ui,sans-serif;min-width:195px">
+            <div style="font-weight:800;font-size:14px;color:#0F172A">Typhoon ${t.name} (${badgeTag})</div>
             <div style="font-size:12px;color:#475569;margin-top:4px">Moving ${t.movementDirection} at ${Math.round(t.movementSpeedKph)} km/h</div>
             <div style="font-size:11px;color:#64748B;margin-top:6px">
               <b>Max Winds:</b> ${Math.round(t.maximumSustainedWindKph)} km/h<br/>
@@ -567,6 +710,7 @@ export function PhilippineLeafletMap({
       />
 
       {/* Floating Basemap + PAR + Recenter Switcher (Lifts above threat card when open) */}
+      {!compact && (
       <View
         style={[
           styles.basemapBar,
@@ -625,6 +769,7 @@ export function PhilippineLeafletMap({
           );
         })}
       </View>
+      )}
     </View>
   );
 }

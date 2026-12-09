@@ -258,7 +258,7 @@ export default function MapScreen() {
           badgeColor: '#0284C7',
           timestamp: 'LIVE',
           title: 'No Active Typhoons',
-          subtitle: 'GET /api/typhoons returned 0 active tropical cyclones.',
+          subtitle: 'GET /api/typhoons returned 0 active typhoons.',
           col1Label: 'ACTIVE COUNT',
           col1Value: '0',
           col2Label: 'SOURCE',

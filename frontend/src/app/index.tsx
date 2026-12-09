@@ -625,18 +625,22 @@ export default function DashboardScreen() {
         </View>
 
         {/* Status / Warning Banner (Active High-Level Events) */}
-        <Pressable
-          onPress={() => router.push("/alerts")}
-          style={({ pressed }) => [
+        <View
+          style={[
             styles.warningCard,
             {
               backgroundColor: colors.warningBg,
               borderColor: colors.warningBorder,
             },
-            pressed && styles.cardPressed,
           ]}
         >
-          <View style={styles.warningTopRow}>
+          <Pressable
+            onPress={() => router.push("/alerts")}
+            style={({ pressed }) => [
+              styles.warningTopRow,
+              pressed && styles.cardPressed,
+            ]}
+          >
             <View style={styles.warningIconBadge}>
               <Ionicons
                 name={apiErrors.length > 0 ? "alert-circle" : "warning"}
@@ -667,19 +671,122 @@ export default function DashboardScreen() {
                   : anyLoading
                     ? "Fetching live records from SirGRAMS.API..."
                     : liveAlerts.length > 0
-                      ? "Counting Volcano L2+, M 4.5+ quakes, active storms (≥62 km/h), and High/Critical floods. Tap to view alerts."
-                      : "No high-level volcanic (L2+), seismic (M 4.5+), cyclone, or flood alerts active."}
+                      ? "Ongoing Volcano L2+, M 4.5+ quakes, storms (≥62 km/h), and High/Critical floods:"
+                      : "No high-level volcanic (L2+), seismic (M 4.5+), typhoon, or flood alerts active."}
               </Text>
             </View>
-          </View>
-          <Text style={styles.warningTimestamp}>
+          </Pressable>
+
+          {liveAlerts.length > 0 && (
+            <View style={{ marginTop: 10, gap: 8 }}>
+              {liveAlerts.map((item) => (
+                <Pressable
+                  key={item.id}
+                  onPress={item.onPress}
+                  style={({ pressed }) => [
+                    {
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: 10,
+                      borderRadius: 10,
+                      backgroundColor: colors.surface,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                    },
+                    pressed && styles.cardPressed,
+                  ]}
+                >
+                  <View
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 8,
+                      backgroundColor: item.iconBg,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Ionicons name={item.iconName} size={15} color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 6,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: "700",
+                          color: colors.text,
+                          flex: 1,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {item.title}
+                      </Text>
+                      <View
+                        style={{
+                          backgroundColor: item.severityBg,
+                          paddingHorizontal: 6,
+                          paddingVertical: 2,
+                          borderRadius: 5,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 9,
+                            fontWeight: "800",
+                            color: item.severityColor,
+                          }}
+                        >
+                          {item.severityLabel}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        color: colors.textSecondary,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {item.body}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: "600",
+                        color: colors.textMuted,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {item.regionTag}
+                      {item.timeLabel ? ` • ${item.timeLabel}` : ""}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={colors.textMuted}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          <Text style={[styles.warningTimestamp, { marginTop: 10 }]}>
             {lastUpdated
               ? `UPDATED: ${formatPhtTime(lastUpdated)} PHT`
               : anyLoading
                 ? "CONNECTING TO API..."
                 : "NOT SYNCED"}
           </Text>
-        </Pressable>
+        </View>
 
         {/* Compact PANaHON-style Risk Telemetry Legend */}
         <View style={{ marginBottom: 18 }}>
